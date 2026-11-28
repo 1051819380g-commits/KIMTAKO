@@ -947,7 +947,7 @@ function addItem(r, name, n) {
 // ── 그리기 ──
 // 여러 실 고르기(Ctrl+누르기): '층번호 실키' → [층 번호, 실 키]. 지금 화면에 보이는 실만 남긴다(다른 건물·층으로 가면 풀린다).
 const multi = new Map();
-function render() { document.body.classList.toggle('ro', noReq()); for (const v of ['use', 'ac', 'fire', 'work', 'sched']) document.body.classList.toggle('v-' + v, view === v); document.body.classList.toggle('tch', role === 'teacher'); if (ro() && editing) { editing = false; $('edit').checked = false; }
+function render() { hNav(); document.body.classList.toggle('ro', noReq()); for (const v of ['use', 'ac', 'fire', 'work', 'sched']) document.body.classList.toggle('v-' + v, view === v); document.body.classList.toggle('tch', role === 'teacher'); if (ro() && editing) { editing = false; $('edit').checked = false; }
   for (const [id, [fi, k]] of multi) { const mf = state.floors[fi]; if (site || ro() || editing || !mf || mf.bld !== state.floors[cur].bld || (!allView && fi !== cur) || !roomsOf(mf).some(r => r.key === k)) multi.delete(id); }
   $('wkMulti').hidden = !multi.size; $('wkMulti').textContent = `🔧 고른 ${multi.size}실 하자보증 추가`;
   const enter = site && !render.site, pb = $('planbox'), keep = [pb.scrollLeft, pb.scrollTop]; render.site = site;
@@ -2021,6 +2021,16 @@ addEventListener('popstate', () => { if (hSkip) { hSkip--; return; } const x = h
 { const sm = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () { sm.call(this); hOpen(this, () => this.close());
     if (!this.dataset.hb) { this.dataset.hb = 1; this.addEventListener('close', () => { if (!this.open) hClosed(this); }); } }; }
+// 건물·층을 옮길 때도 뒤로가기 표시를 쌓아, 뒤로가기로 직전 건물·층(전체 배치·건물 전체·층 하나)으로 돌아간다(사용자 요청 2026-11-28).
+var hNavK = null, hNavS = null;
+function hNavKey() { const f = state.floors[cur]; return site ? 's|' + (siteLv ?? '') : allView ? 'a|' + (f ? f.bld : '') : 'f|' + cur; }
+function hNav() {
+  const k = hNavKey(), now = { cur, site, allView, open, siteLv };
+  if (hNavK != null && k !== hNavK && hNavS) { const p = hNavS; hOpen({}, () => {
+    ({ cur, site, allView, open, siteLv } = p); cur = Math.min(cur, state.floors.length - 1); sel = null;
+    hNavK = hNavKey(); hNavS = { ...p }; render(); autoZoom(); scrollTo(0, 0); }); }
+  hNavK = k; hNavS = now;
+}
 function sheetMark(r) { const on = !!r && phone(); document.body.classList.toggle('popup', on);
   if (on) hOpen('panel', () => { sel = null; render(); }); else hClosed('panel'); }
 $('menuBtn').onclick = () => { const h = document.querySelector('header'), o = h.classList.toggle('open');

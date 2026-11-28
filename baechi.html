@@ -2014,22 +2014,36 @@ const tp = new Map(); let pinch = null, one = null, tMoved = false;
 function phone() { return matchMedia('(pointer:coarse) and (max-width: 960px)').matches; }
 // 뒤로가기(사용자 요청 2026-11-28): 팝업(대화창·휴대폰 실 정보 창)을 열 때마다 방문 기록에 표시를 하나 쌓고,
 // 뒤로가기를 누르면 사이트를 떠나지 않고 맨 위 팝업만 닫는다. 단추·Esc로 닫으면 쌓아둔 표시를 조용히 하나 걷어낸다.
-var hStack = [], hSkip = 0;   // var: 첫 그리기(이 줄보다 앞)에서도 쓰므로
-function hOpen(el, close) { if (hStack.some(x => x.el === el)) return; hStack.push({ el, close }); history.pushState({ baechi: hStack.length }, ''); }
-function hClosed(el) { const i = hStack.findIndex(x => x.el === el); if (i < 0) return; hStack.splice(i, 1); hSkip++; history.back(); }
-addEventListener('popstate', () => { if (hSkip) { hSkip--; return; } const x = hStack.pop(); if (x) x.close(); });
+// 앞으로가기도 되도록(사용자 요청 2026-11-28): 방문 기록 칸마다 {bz: 몇 번째 칸, nav: 그때 건물·층, pop: 팝업 칸인지}를 적어 두고,
+// 뒤로 가면 그 칸보다 뒤에 연 팝업을 닫고 그 칸의 건물·층으로, 앞으로 가면 그 칸의 건물·층으로 간다(팝업 칸은 다시 열지 않고 건너뜀).
+var hStack = [], hSkip = 0, hIdx = 0;   // var: 첫 그리기(이 줄보다 앞)에서도 쓰므로
+function hSnap() { return { cur, site, allView, open, siteLv }; }
+function hPush(pop) {   // 바로 앞 칸이 이미 닫힌 팝업이면(목록에서 실을 눌러 이동할 때) 그 칸을 바꿔 쓴다 — 뒤로가기를 헛누르지 않게
+  const top = hStack[hStack.length - 1], reuse = top && top.idx === hIdx && top.el instanceof HTMLDialogElement && !top.el.open;
+  if (reuse) hStack.pop(); else hIdx++;
+  const st = { bz: hIdx, nav: hSnap(), pop }; if (reuse) history.replaceState(st, ''); else history.pushState(st, ''); }
+function hOpen(el, close) { if (hStack.some(x => x.el === el)) return; hPush(true); hStack.push({ el, close, idx: hIdx }); }
+function hClosed(el) { const i = hStack.findIndex(x => x.el === el); if (i < 0) return; const x = hStack.splice(i, 1)[0]; if (x.idx === hIdx) { hSkip++; history.back(); } }
+addEventListener('popstate', e => {
+  const s = e.state; if (!s || s.bz == null) return; const fwd = s.bz > hIdx; hIdx = s.bz;
+  if (hSkip) { hSkip--; return; }
+  while (hStack.length && hStack[hStack.length - 1].idx > hIdx) hStack.pop().close();
+  const n = s.nav; if (n) { const k0 = hNavKey(); ({ cur, site, allView, open, siteLv } = n); cur = Math.min(cur, state.floors.length - 1);
+    const k = hNavKey(); hNavK = k; if (k !== k0) { sel = null; render(); autoZoom(); scrollTo(0, 0); } }
+  if (s.pop && !hStack.some(x => x.idx === hIdx)) fwd ? history.forward() : history.back();   // 이미 닫힌 팝업 칸은 건너뛴다(헛누름 없게)
+});
 { const sm = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () { sm.call(this); hOpen(this, () => this.close());
     if (!this.dataset.hb) { this.dataset.hb = 1; this.addEventListener('close', () => { if (!this.open) hClosed(this); }); } }; }
 // 건물·층을 옮길 때도 뒤로가기 표시를 쌓아, 뒤로가기로 직전 건물·층(전체 배치·건물 전체·층 하나)으로 돌아간다(사용자 요청 2026-11-28).
-var hNavK = null, hNavS = null;
+// 건물·층을 옮길 때도 방문 기록 칸을 쌓아 뒤로·앞으로가기로 오간다(사용자 요청 2026-11-28).
+var hNavK = null;
 function hNavKey() { const f = state.floors[cur]; return site ? 's|' + (siteLv ?? '') : allView ? 'a|' + (f ? f.bld : '') : 'f|' + cur; }
 function hNav() {
-  const k = hNavKey(), now = { cur, site, allView, open, siteLv };
-  if (hNavK != null && k !== hNavK && hNavS) { const p = hNavS; hOpen({}, () => {
-    ({ cur, site, allView, open, siteLv } = p); cur = Math.min(cur, state.floors.length - 1); sel = null;
-    hNavK = hNavKey(); hNavS = { ...p }; render(); autoZoom(); scrollTo(0, 0); }); }
-  hNavK = k; hNavS = now;
+  const k = hNavKey();
+  if (hNavK == null) { hIdx = history.state?.bz ?? 0; history.replaceState({ bz: hIdx, nav: hSnap(), pop: false }, ''); }
+  else if (k !== hNavK) hPush(false);
+  hNavK = k;
 }
 function sheetMark(r) { const on = !!r && phone(); document.body.classList.toggle('popup', on);
   if (on) hOpen('panel', () => { sel = null; render(); }); else hClosed('panel'); }

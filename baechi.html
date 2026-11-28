@@ -2012,7 +2012,17 @@ $('planbox').addEventListener('contextmenu', e => { if (panned || pan) { e.preve
 const tp = new Map(); let pinch = null, one = null, tMoved = false;
 // 휴대폰 실 정보 창: 화면을 채우는 팝업으로 띄우고, 떠 있는 동안 뒤 화면은 스크롤하지 않는다.
 function phone() { return matchMedia('(pointer:coarse) and (max-width: 960px)').matches; }
-function sheetMark(r) { document.body.classList.toggle('popup', !!r && phone()); }
+// 뒤로가기(사용자 요청 2026-11-28): 팝업(대화창·휴대폰 실 정보 창)을 열 때마다 방문 기록에 표시를 하나 쌓고,
+// 뒤로가기를 누르면 사이트를 떠나지 않고 맨 위 팝업만 닫는다. 단추·Esc로 닫으면 쌓아둔 표시를 조용히 하나 걷어낸다.
+var hStack = [], hSkip = 0;   // var: 첫 그리기(이 줄보다 앞)에서도 쓰므로
+function hOpen(el, close) { if (hStack.some(x => x.el === el)) return; hStack.push({ el, close }); history.pushState({ baechi: hStack.length }, ''); }
+function hClosed(el) { const i = hStack.findIndex(x => x.el === el); if (i < 0) return; hStack.splice(i, 1); hSkip++; history.back(); }
+addEventListener('popstate', () => { if (hSkip) { hSkip--; return; } const x = hStack.pop(); if (x) x.close(); });
+{ const sm = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () { sm.call(this); hOpen(this, () => this.close());
+    if (!this.dataset.hb) { this.dataset.hb = 1; this.addEventListener('close', () => { if (!this.open) hClosed(this); }); } }; }
+function sheetMark(r) { const on = !!r && phone(); document.body.classList.toggle('popup', on);
+  if (on) hOpen('panel', () => { sel = null; render(); }); else hClosed('panel'); }
 $('menuBtn').onclick = () => { const h = document.querySelector('header'), o = h.classList.toggle('open');
   $('menuBtn').textContent = o ? '메뉴 ▴' : '메뉴 ▾'; $('menuBtn').setAttribute('aria-expanded', o); fitPlan(); };
 const mid = () => { const [a, b] = [...tp.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };

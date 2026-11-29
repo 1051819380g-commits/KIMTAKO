@@ -2053,7 +2053,8 @@ $('menuBtn').onclick = () => { const h = document.querySelector('header'), o = h
   $('menuBtn').textContent = o ? '메뉴 ▴' : '메뉴 ▾'; $('menuBtn').setAttribute('aria-expanded', o); fitPlan(); };
 const mid = () => { const [a, b] = [...tp.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
 $('planbox').addEventListener('pointerdown', e => {   // 도면의 돌리기 시작(onpointerdown)보다 뒤에 돌아서 두 번째 손가락이 닿으면 돌리기를 끊는다
-  if (e.pointerType !== 'touch') return; tp.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (e.pointerType !== 'touch') return; if (e.isPrimary) { tp.clear(); pinch = one = null; }   // 첫 손가락이면 지난번에 떼었다는 신호를 놓친 손가락 기록을 버린다 — 남아 있으면 한 손가락 끌기가 두 손가락 확대로 잘못 잡힘(사용자 제보 2026-11-29)
+  tp.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (tp.size === 1 && !site) one = { x: e.clientX, y: e.clientY, moved: false };   // 층 화면: 한 손가락 끌기는 도면 상자 스크롤(넘치는 위아래는 화면 스크롤)
   if (tp.size === 2) { one = null; if (drag) { rotDeg = drag.rot; tilt = drag.tilt; poseSite(); } drag = null; $('plan').classList.remove('moving'); pinch = mid(); }
 });
@@ -2082,6 +2083,7 @@ const tpEnd = e => { if (!tp.delete(e.pointerId)) return;
   if (moved) { dragged = tMoved = true; setTimeout(() => { dragged = tMoved = false; }, 300); } };
 $('planbox').addEventListener('click', e => { if (tMoved) { e.stopPropagation(); e.preventDefault(); } }, true);   // 끌어서 옮긴 뒤 손을 뗀 것은 실 누르기로 치지 않는다
 addEventListener('pointerup', tpEnd); addEventListener('pointercancel', tpEnd);
+addEventListener('touchend', e => { if (!e.touches.length && tp.size) { const moved = (one && one.moved) || pinch; tp.clear(); one = pinch = null; if (moved) { dragged = tMoved = true; setTimeout(() => { dragged = tMoved = false; }, 300); } } }, { passive: true });   // 화면에 손가락이 하나도 없으면 기록을 모두 비운다
 addEventListener('resize', fitPlan);
 // 화면(건물·층·전체 배치)을 바꾸면 "도면 크기" 값을 도면이 한 화면에 들어오는 값으로 잡는다(100%를 넘기지는 않는다). 높이를 누르는 것이 아니라 값 자체를 정하므로 막대를 움직이면 늘 크기가 바뀐다.
 // one(층 번호)을 주면 전체 층 보기에서 그 층 하나가 한 화면에 차는 크기로 잡고, 상자 안에서 그 층이 맨 위에 오게 내린다.

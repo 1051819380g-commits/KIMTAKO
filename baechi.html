@@ -445,6 +445,8 @@
         <button id="csvBtn">엑셀(CSV)로 내보내기</button>
         <button id="saveBtn">저장파일 내보내기</button>
         <button id="loadBtn">저장파일 불러오기</button>
+        <hr>
+        <button id="memoClear">🧹 실 메모 모두 지우기</button>
         <button id="bakBtn" title="매일 아침 백업해 둔 상태로 되돌립니다">백업에서 되돌리기</button>
         <button id="tpwBtn" title="교원이 보수요청을 올릴 때 쓰는 암호">교원 암호 정하기</button>
       </div></details>
@@ -796,7 +798,7 @@ function nameStairs(floors) {
     const cors = rs.filter(r => r.info.name === '복도'); if (cors.length > 1) for (const r of cors) r.info.name = side(r) + '복도'; }
   return floors;
 }
-function defaults() { const s = defaults0(); nameStairs(s.floors); lib4Open(s.floors); s.v = 18; return s; }
+function defaults() { const s = defaults0(); nameStairs(s.floors); lib4Open(s.floors); for (const f of s.floors) for (const r of roomsOf(f)) r.info.memo = ''; s.v = 18; return s; }   // 기본 도면에 넣어 두었던 확인용 메모는 비운다(사용자 요청 2026-11-29)
 const lib4Open = floors => { const f4 = floors.find(x => x.bld === LIB && x.name === '4층'); if (f4 && f4.fixed.some(x => x.id === 'g1')) f4.open = [...new Set([...(f4.open || []), ...LIB4_OPEN])]; };
 function defaults0() {
   return { v: 15, items: [], log: [], floors: [
@@ -2320,6 +2322,12 @@ $('printPlan').onclick = () => {
 };
 $('itemBtn').onclick = () => $('itemFile').click();
 // 넣은 물품만 지운다. 실에 적어 둔 "물품 위치명"은 남겨서, 대장을 다시 넣으면 연결이 그대로 살아난다.
+// 실 메모 모두 지우기(사용자 요청 2026-11-29): 모든 실의 메모를 비우고 올린다 — 교원 자리(tw)의 메모도 함께 비워진다.
+$('memoClear').onclick = () => { if (role !== 'admin' && DB) return;
+  const rs = state.floors.flatMap(f => roomsOf(f).filter(r => r.info.memo)); if (!rs.length) return alert('남아 있는 실 메모가 없습니다.');
+  if (DB && tkey() && !twReady) return alert('교원 메모 자리를 아직 읽는 중입니다. 잠시 뒤 다시 눌러 주세요.');
+  if (!confirm(`실 메모 ${rs.length}건을 모두 지웁니다. 지운 메모는 되살릴 수 없습니다(행정실 백업에는 남음). 계속할까요?`)) return;
+  for (const r of rs) r.info.memo = ''; log(`실 메모 ${rs.length}건 모두 지움`); save(); render(); $('setMenu').open = false; };
 $('itemClear').onclick = () => { if (ro()) return; if (!state.items.length) return alert('넣은 물품대장이 없습니다.');
   if (!confirm(`넣어 둔 물품 ${state.items.length}건을 모두 지웁니다. 실에 적어 둔 "물품 위치명"은 그대로 둡니다. 계속할까요?`)) return;
   state.items = []; save(); render(); };

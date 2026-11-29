@@ -1115,7 +1115,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
       function put(){ var h=document.querySelector(".brand .sub"); if(!h||document.querySelector(".ckhits")) return;
         var b=document.createElement("span"); b.className="ckhits"; b.textContent="조회수 "+j.total+" (오늘 "+j.today+")"; h.parentNode.insertBefore(b,h.nextSibling); }
       if(document.querySelector(".brand .sub")) put(); else document.addEventListener("DOMContentLoaded",put); }).catch(function(){});
-  else if(/github\.io$/.test(location.hostname)) fetch(u,{method:"POST",keepalive:true}).catch(function(){});
+  else if(/(github\.io|gn-edu-checklist\.pages\.dev)$/.test(location.hostname)) fetch(u,{method:"POST",keepalive:true}).catch(function(){});
 })();
 </script>
 <style>.ckhits{font-size:.8rem;color:#fff;background:rgba(0,0,0,.25);border-radius:999px;padding:4px 10px;margin-left:8px;vertical-align:middle;white-space:nowrap}</style>

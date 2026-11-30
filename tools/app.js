@@ -5994,6 +5994,21 @@ function orderRoute(s){ var n=s.length, mid=s.slice(1,-1), route=[s[0]];
   for(var improved=true; improved;){ improved=false;
     for(var i=1;i<n-2;i++) for(var j=i+1;j<n-1;j++){ var c=route.slice(0,i).concat(route.slice(i,j+1).reverse(),route.slice(j+1)); if(routeLen(c)<routeLen(route)-1e-9){ route=c; improved=true; } } }
   return route; }
+/* 차량별 노선 길이(직선 km). 배분은 '가장 긴 차량'이 가장 짧아지게 고른다(통학은 가장 늦은 차가 기준) */
+function vehLens(first,last,gs){ return gs.map(function(g){ return g.length?routeLen(orderRoute([first].concat(g,[last]))):0; }); }
+function score(L){ return {max:Math.max.apply(null,L),sum:L.reduce(function(t,x){ return t+x; },0)}; }
+/* 가장 긴 차량의 정류장을 다른 차량으로 하나씩 옮겨 보며, 가장 긴 노선이 줄어드는 동안 되풀이(정원 지킴) */
+function balance(first,last,gs,w,limit){ gs=gs.map(function(g){ return g.slice(); });
+  var load=function(g){ return g.reduce(function(t,m){ return t+w(m); },0); }, L=vehLens(first,last,gs);
+  for(var it=0;it<200;it++){ var cur=Math.max.apply(null,L), a=L.indexOf(cur), best=null;
+    if(gs[a].length<2) break;
+    gs[a].forEach(function(m,mi){ var ga=gs[a].filter(function(_,k){ return k!==mi; }), la=vehLens(first,last,[ga])[0];
+      gs.forEach(function(g,j){ if(j===a||load(g)+w(m)>limit) return; var gj=g.concat([m]), lj=vehLens(first,last,[gj])[0];
+        var nm=Math.max.apply(null,L.map(function(x,k){ return k===a?la:k===j?lj:x; }));
+        if(nm<cur-1e-6&&(!best||nm<best.nm)) best={nm:nm,mi:mi,j:j,ga:ga,gj:gj,la:la,lj:lj}; }); });
+    if(!best) break;
+    gs[a]=best.ga; gs[best.j]=best.gj; L[a]=best.la; L[best.j]=best.lj; }
+  return gs; }
 function shortName(a){ var p=String(a||"").trim().split(/\s+/).filter(Boolean); return p.length>=2?p[p.length-2]+" "+p[p.length-1]:(a||"지정 위치"); }
 
 function build(root){
@@ -6148,17 +6163,17 @@ function build(root){
     var usePax=mids.some(function(m){ return m.pax>0; }), w=function(m){ return usePax?(m.pax||0):1; }, total=mids.reduce(function(t,m){ return t+w(m); },0), unit=usePax?"명":"곳";
     var cap=parseInt(vc.value,10), limit=cap>0?cap:Infinity;
     if(total>limit*k){ say("정원 "+limit+" × "+k+"대로는 "+total+unit+"을 다 태울 수 없어요. "+Math.ceil(total/limit)+"대 이상 필요해요.","bad"); return; }
-    var cost=function(gs){ return gs.reduce(function(t,g){ return t+(g.length?routeLen(orderRoute([first].concat(g,[last]))):0); },0); };
+    var cost=function(gs){ return score(vehLens(first,last,gs)); };
     function cluster(C){ var groups, over=false;
       for(var it=0;it<10;it++){ var pairs=[]; mids.forEach(function(m,i){ C.forEach(function(c,j){ pairs.push([dist(m,c),i,j]); }); }); pairs.sort(function(a,b){ return a[0]-b[0]; });
         groups=C.map(function(){ return []; }); var load=C.map(function(){ return 0; }), used={};
         pairs.forEach(function(p){ var i=p[1], j=p[2]; if(!used[i]&&load[j]+w(mids[i])<=limit){ groups[j].push(mids[i]); load[j]+=w(mids[i]); used[i]=1; } });
         mids.forEach(function(m,i){ if(used[i]) return; var j=load.indexOf(Math.min.apply(null,load)); groups[j].push(m); load[j]+=w(m); over=true; });
         C=groups.map(function(g,j){ return g.length?{lat:g.reduce(function(t,x){ return t+x.lat; },0)/g.length,lng:g.reduce(function(t,x){ return t+x.lng; },0)/g.length}:C[j]; }); }
-      return {groups:groups,over:over,cost:cost(groups)}; }
+      if(!over) groups=balance(first,last,groups,w,limit); return {groups:groups,over:over,cost:cost(groups)}; }
     var C0=[mids[0]]; while(C0.length<k){ var far=mids[0], bd=-1; mids.forEach(function(m){ var dd=Math.min.apply(null,C0.map(function(c){ return dist(m,c); })); if(dd>bd){ bd=dd; far=m; } }); C0.push(far); }
     var inits=[C0]; for(var t=0;t<8;t++) inits.push(mids.slice().sort(function(){ return Math.random()-0.5; }).slice(0,k));
-    var best=null; inits.forEach(function(C){ var r=cluster(C); if(!best||(r.over!==best.over?!r.over:r.cost<best.cost)) best=r; });
+    var best=null; inits.forEach(function(C){ var r=cluster(C); if(!best||(r.over!==best.over?!r.over:(r.cost.max<best.cost.max-1e-6||(Math.abs(r.cost.max-best.cost.max)<=1e-6&&r.cost.sum<best.cost.sum)))) best=r; });
     S.veh=best.groups.filter(function(g){ return g.length; }).map(function(g){ return orderRoute([first].concat(g,[last])); }); S.vst=[];
     for(var i=S.veh.length-1;i>=0;i--){ S.av=i; S.stops=S.veh[i]; S.calc=false; await calc(); }
     say(S.veh.length+"대로 나눴어요: "+S.veh.map(function(v){ return usePax?paxSum(v):v.length-2; }).join(" / ")+unit+(best.over?(cap>0?" (정원을 넘는 차량이 있어요. 차량 수를 늘려 보세요)":" (인원 차이가 커서 고르게 나누기 어려워요)"):""),best.over?"warn":"ok"); }

@@ -5566,6 +5566,44 @@ function calc(c){ if(c.base) return calcBase(c); var r=calc0(c); if(!r||!r.rows)
   try{ var t=HOBONG.계산({경력:rows,자격:c.q,학력:c.edu,가산연수:+c.add||0,획정일:c.asof,양편넣기:true});
     r.총경력=hbU(raw+r.rows.reduce(function(x,q,i){ return x+(per[i]||(c.rows[i]||{}).x||!q.기간?0:q.기간.y*360+q.기간.m*30+q.기간.d); },0)); r.환산경력=t.환산경력; r.호봉=t.호봉; r.잔여=t.잔여; r.차기승급일=t.차기승급일; r.고침=true; }catch(e){}
   return r; }
+/* ---------- 근무연수 정정: 정근수당·가산금 다시 셈 ----------
+   공무원수당 등에 관한 규정 제7조·별표 2(2025. 1. 3. 개정). 줄 = [n년 미만, 지급률%, 가산금, 추가가산금]. 예전 기간은 표가 달라 화면에서 고칠 수 있게 둠.
+   근무연수는 매달 1일 현재(제7조④). 정근수당은 엔진의 정당 지급액에 '새 지급률 ÷ 옛 지급률'을 곱해 휴직 등 일할 계산을 그대로 살린다 */
+var JT0=[[2,10,30000,0],[5,20,30000,0],[6,25,40000,0],[7,30,40000,0],[8,35,50000,0],[9,40,50000,0],[10,45,50000,0],[15,50,60000,0],[20,50,80000,0],[25,50,100000,10000],[99,50,100000,30000]];
+function jtGet(p){ return Array.isArray(p.jt)&&p.jt.length?p.jt:JT0; }
+function jtAt(T,n){ for(var i=0;i<T.length;i++) if(n<+T[i][0]) return T[i]; return T[T.length-1]; }
+function yrsAt(base,k){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(base||""); if(!m) return null; var Y=Math.floor(k/100), M=k%100, n=Y-(+m[1]); if(M<+m[2]||(M===+m[2]&&+m[3]>1)) n--; return n<0?0:n; }
+function payOf(c,r){ var P=E.PAY&&E.PAY[Math.floor(r.k/100)], h=r.trueH, v; if(!P||!h) return null; v=c.pay.kind==="G"?(P.G&&P.G[+c.pay.grade]||[])[h-1]:(P.T||[])[h-1]; return v==null?null:v; }
+function adjYears(c,R){ var p=c.pay; R.yrsAdj=0; if(!p.ys0||!p.ys1||p.ys0===p.ys1) return R;
+  var T=jtGet(p), sep=Object.keys(R.byItem).some(function(n){ return /추가\s*가산/.test(n); });
+  /* 엔진의 추가 지급·환수 합계가 항목 단위인지 달 단위인지 보고 같은 방식으로 다시 셈 */
+  function pos(){ var a=0,b=0; R.rows.forEach(function(r){ var t=0; r.items.forEach(function(x){ if(x.diff>0) a+=x.diff; t+=x.diff||0; }); if(t>0) b+=t; }); return [a,b]; }
+  var pp=pos(), byRow=Math.abs(pp[1]-R.plus)<1&&Math.abs(pp[0]-R.plus)>=1, n=0;
+  R.rows.forEach(function(r){ var a=yrsAt(p.ys0,r.k), b=yrsAt(p.ys1,r.k); if(a==null||b==null) return; var A=jtAt(T,a), B=jtAt(T,b);
+    r.items.forEach(function(x){ var nm=x.name||"", o, w, rate=false, nd; if(typeof x.due!=="number"||!/정근수당/.test(nm)) return;
+      if(/추가\s*가산/.test(nm)){ o=+A[3]; w=+B[3]; } else if(/가산/.test(nm)){ o=+A[2]+(sep?0:+A[3]); w=+B[2]+(sep?0:+B[3]); } else { o=+A[1]; w=+B[1]; rate=true; }
+      if(o===w) return;
+      if(o>0) nd=x.due*w/o; else if(rate){ var pv=payOf(c,r); if(pv==null) return; nd=pv*w/100; } else nd=w;
+      nd=Math.floor(nd); x.due=nd; x.diff=nd-(x.paid||0); x.note=(x.note?x.note+" · ":"")+"근무연수 "+a+"→"+b+"년"; n++; }); });
+  if(!n) return R;
+  Object.keys(R.byItem).forEach(function(k){ R.byItem[k]={paid:0,due:0,diff:0}; }); Object.keys(R.byYear).forEach(function(y){ R.byYear[y]=0; });
+  var plus=0, minus=0, net=0;
+  R.rows.forEach(function(r){ var y=Math.floor(r.k/100), t=0; r.items.forEach(function(x){ var b=R.byItem[x.name]=R.byItem[x.name]||{paid:0,due:0,diff:0}; b.paid+=x.paid||0; b.due+=x.due||0; b.diff+=x.diff||0; t+=x.diff||0; if(!byRow){ if(x.diff>0) plus+=x.diff; else minus+=x.diff||0; } });
+    R.byYear[y]=(R.byYear[y]||0)+t; net+=t; if(byRow){ if(t>0) plus+=t; else minus+=t; } });
+  R.plus=plus; R.minus=minus; R.net=net; R.yrsAdj=n; return R; }
+/* 봉급표 엑셀(나이스 급여기준관리 내려받기 등) → {y, k:"T"|"G", d}. 호봉 번호 칸 뒤의 금액을 읽는다. 일반직은 '1급~9급' 머리줄이 있어야 함 */
+function salFromRows(name,rows,yHint){ var txt=name+" "+rows.map(function(r){ return (r||[]).join(" "); }).join(" "), m=/(20\d\d)\s*년/.exec(txt)||/(20\d\d)/.exec(name), y=m?+m[1]:+yHint;
+  if(!y) throw new Error(name+": 연도를 찾지 못했어요. 아래 '연도' 칸에 넣고 다시 올려 주세요.");
+  var num=function(v){ if(typeof v==="number") return v; var t=String(v==null?"":v).replace(/[,\s원]/g,""); return /^\d+(\.\d+)?$/.test(t)?+t:NaN; };
+  var gc=null; rows.some(function(r){ var mp={}, k=0; (r||[]).forEach(function(v,i){ var q=/^\s*([1-9])\s*급\s*$/.exec(String(v==null?"":v)); if(q){ mp[i]=+q[1]; k++; } }); if(k>=5){ gc=mp; return true; } return false; });
+  var T=[], G={}, wide=0;
+  rows.forEach(function(r){ r=r||[]; var hi=-1; for(var i=0;i<r.length;i++){ var v=num(r[i]); if(!isNaN(v)){ if(v>=1&&v<=40&&v===Math.floor(v)) hi=i; break; } } if(hi<0) return; var h=num(r[hi]);
+    var am=[]; for(var j=hi+1;j<r.length;j++){ var a=num(r[j]); if(!isNaN(a)&&a>=300000) am.push([j,a]); } if(!am.length) return; if(am.length>=5) wide++;
+    if(gc) am.forEach(function(q){ var g=gc[q[0]]; if(g){ (G[g]=G[g]||[])[h-1]=q[1]; } }); else T[h-1]=am[0][1]; });
+  if(gc){ var gs=Object.keys(G); if(gs.length<5) throw new Error(name+": 일반직 봉급표의 급별 금액을 찾지 못했어요."); gs.forEach(function(g){ var a=G[g], k=0; while(k<a.length&&a[k]) k++; if(k<10) throw new Error(name+": "+g+"급 호봉 금액이 중간에 비어 있어요."); G[g]=a.slice(0,k); }); return {y:y,k:"G",d:{G:G}}; }
+  if(wide) throw new Error(name+": 일반직 봉급표로 보이는데 '1급~9급' 머리줄을 찾지 못했어요. 표를 복사해 붙여 넣어 주세요.");
+  for(var i=0;i<40;i++) if(!T[i]) throw new Error(name+": 교원 봉급표 "+(i+1)+"호봉 금액을 찾지 못했어요(40호봉까지 있어야 해요).");
+  return {y:y,k:"T",d:{T:T}}; }
 function cTitle(c){ return (c.name||"이름 없음")+(c.base?(+c.ch>0?" · 현 "+c.ch+"호봉":""):c.q?" · "+c.q.replace(/\s*등\(.*\)$/,""):""); }
 
 var CSS=[
@@ -5871,7 +5909,28 @@ function build(root){
     bar.appendChild(btn("+ 줄","hb-add",function(){ var l=p.tl[p.tl.length-1]; p.tl.push({from:l?E.addMonths(l.from,12):ymK(p.start)||ymK(today()),h:l?l.h+1:+p.h||1,note:"직접 추가"}); p.tlEdited=true; save(); draw(); }));
     if(p.tlEdited) bar.appendChild(btn("자동으로 다시 채우기","btn ghost",function(){ p.tlEdited=false; save(); draw(); }));
     pn.appendChild(el("p","cv-law","휴직 등으로 승급이 늦춰진 기간이 있으면 적용 시작 월을 고쳐 주세요. 잔여기간을 채우는 달의 다음 달 1일부터 승급해요."));
+    sub(pn,"근무연수","정근수당·가산금");
+    var yd=el("details","cv-more"); if(p.ys0||p.ys1) yd.open=true; yd.appendChild(el("summary",null,"근무연수도 같이 바뀐 경우"+(p.ys0&&p.ys1?" · "+kd(p.ys0)+" → "+kd(p.ys1):""))); pn.appendChild(yd);
+    yd.appendChild(el("p","hb-say","근무연수는 호봉과 따로, 정근수당 지급률과 정근수당 가산금을 정하는 잣대예요. 군 경력·공무원 경력이 늘거나 줄었거나 휴직기간 산입이 바뀌면 근무연수 기산일도 바뀌어요. 호봉만 바뀌었으면 비워 두세요."));
+    var yg=grid(yd); fld(yg,"정정 전 근무연수 기산일",p.ys0,function(v){ p.ys0=v; },{type:"date",hint:"지금 나이스에 있는 값",redraw:true}); fld(yg,"정정 후 근무연수 기산일",p.ys1,function(v){ p.ys1=v; },{type:"date",hint:"고친 뒤 값",redraw:true});
+    var JT=jtGet(p), jw=el("div","hb-tw"), jtb=el("table","hb-t"); jw.appendChild(jtb); yd.appendChild(jw); jtb.innerHTML="<thead><tr><th>근무연수</th><th class=r>정근수당 지급률(%)</th><th class=r>가산금(원)</th><th class=r>추가 가산금(원)</th></tr></thead>"; var jb=el("tbody"); jtb.appendChild(jb);
+    JT.forEach(function(row,i){ var tr=el("tr"); tr.appendChild(el("td",null,(i?JT[i-1][0]+"년 이상 ":"")+(+row[0]>=99?"":row[0]+"년 미만"))); [1,2,3].forEach(function(j){ var td=el("td","r"), x=el("input"); x.type="number"; x.min=0; x.value=row[j]; x.style.width="100px"; x.onchange=function(){ var t=jtGet(p).map(function(r){ return r.slice(); }); t[i][j]=+x.value||0; p.jt=t; save(); draw(); }; td.appendChild(x); tr.appendChild(td); }); jb.appendChild(tr); });
+    var jbar=el("div","hb-bar"); yd.appendChild(jbar); if(p.jt) jbar.appendChild(btn("표를 기본값으로","btn ghost",function(){ delete p.jt; save(); draw(); })); if(p.ys0||p.ys1) jbar.appendChild(btn("근무연수 비우기","btn ghost",function(){ p.ys0=""; p.ys1=""; save(); draw(); }));
+    yd.appendChild(el("p","cv-law","기본값은 「공무원수당 등에 관한 규정」 별표 2(2025. 1. 3. 개정)예요. 지급률·가산금 구간은 개정으로 바뀌어 왔으니 소급 기간이 그 전이면 그때 표와 대조해 칸을 고쳐 주세요. 근무연수는 매달 1일 현재로 세요(제7조④). 정근수당은 1월·7월, 가산금은 매달 다시 셈해요."));
+    sub(pn,"결과지에 넣을 내용","안 써도 돼요");
+    var rg=grid(pn); fld(rg,"소속",p.org,function(v){ p.org=v; },{ph:"○○초등학교"}); fld(rg,"정정 사유",p.why,function(v){ p.why=v; },{wide:true,ph:"예: 군 경력 누락분 추가 인정"});
     var pd=el("details","cv-more"); pd.appendChild(el("summary",null,"봉급표 더하기 (내장: 2010~2026년)")); pn.appendChild(pd); var pg=grid(pd); var py="", pk="T", pt="";
+    var sdr=el("div","hb-drop"), sfi=el("input"); sfi.type="file"; sfi.multiple=true; sfi.accept=".xlsx,.xls"; sfi.hidden=true; sdr.appendChild(el("b",null,"봉급표 엑셀 올리기")); sdr.appendChild(el("small",null,"나이스 › 공무원급여 › 급여기준관리에서 내려받은 교원·일반직 봉급표 · 여러 해를 한꺼번에")); pd.appendChild(sdr); pd.appendChild(sfi); var sm=el("div","tkmsg"); pd.appendChild(sm);
+    function salGo(fs){ if(!fs.length) return; msg(sm,"읽는 중…","ok"); var ok=[], bad=[];
+      needXLSX().then(function(){ return fs.reduce(function(q,f){ return q.then(function(){ return f.arrayBuffer().then(function(b){ var wb=XLSX.read(b,{type:"array"}), got=null, err=null;
+          wb.SheetNames.some(function(n){ try{ got=salFromRows(f.name,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),py); return true; }catch(e){ err=e; return false; } });
+          if(!got) throw err||new Error(f.name+": 봉급표를 찾지 못했어요.");
+          var o={}; o[got.y]=got.d; E.loadPay(o,"엑셀"); var ex=lsGet("hb.pay",{}); ex[got.y+got.k]={y:got.y,k:got.k,d:got.d}; lsSet("hb.pay",ex); ok.push(got.y+"년 "+(got.k==="T"?"교원":"일반직")); }).catch(function(e){ bad.push(e.message||String(e)); }); }); },Promise.resolve()); })
+        .catch(function(e){ bad.push(e.message||String(e)); }).then(function(){ msg(sm,(ok.length?ok.join(", ")+" 봉급표를 더했어요. ":"")+bad.join(" / "),bad.length?"bad":"ok"); }); }
+    sdr.onclick=function(){ sfi.click(); }; sfi.onchange=function(){ salGo([].slice.call(sfi.files)); sfi.value=""; };
+    ["dragenter","dragover"].forEach(function(t){ sdr.addEventListener(t,function(e){ e.preventDefault(); sdr.classList.add("over"); }); }); ["dragleave","drop"].forEach(function(t){ sdr.addEventListener(t,function(e){ e.preventDefault(); sdr.classList.remove("over"); }); });
+    sdr.addEventListener("drop",function(e){ salGo([].slice.call(e.dataTransfer.files)); });
+    pd.appendChild(el("p","cv-law","엑셀이 안 읽히면 아래처럼 표를 복사해 붙여 넣어도 돼요. 파일에 연도가 없으면 '연도' 칸을 먼저 채워요."));
     fld(pg,"연도",py,function(v){ py=v; },{type:"number",ph:"2027"}); fld(pg,"구분",pk,function(v){ pk=v; },{sel:[["T","교원(별표 11)"],["G","일반직(별표 3)"]]});
     var ta=el("textarea"); ta.rows=5; ta.placeholder="인사혁신처 누리집 › 공무원 봉급표에서 표를 드래그해 복사한 뒤 붙여 넣으세요."; ta.style.cssText="font:inherit;font-size:13.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink)"; ta.oninput=function(){ pt=ta.value; }; pd.appendChild(ta);
     var pm=el("div","tkmsg"); pd.appendChild(btn("봉급표 더하기","btn ghost",function(){ try{ if(!+py) throw new Error("연도를 넣어 주세요."); var o={}; o[+py]=E.parsePaste(pt,pk); E.loadPay(o,"붙여넣기"); var ex=lsGet("hb.pay",{}); ex[py+pk]={y:+py,k:pk,t:pt}; lsSet("hb.pay",ex); msg(pm,py+"년 "+(pk==="T"?"교원":"일반직")+" 봉급표를 더했어요.","ok"); }catch(e){ msg(pm,e.message||String(e),"bad"); } })); pd.appendChild(pm);
@@ -5881,11 +5940,13 @@ function build(root){
   ST.pay=function(pn,c){ var p=c.pay;
     if(!Object.keys(p.files).length||!p.tl.length){ pn.appendChild(el("p","hb-say","정정 단계에서 급여 파일을 올리고 정당 호봉을 정하면 여기서 달마다 차액이 나와요.")); return; }
     var R; try{ R=E.compute(Object.assign(pargs(c),{timeline:p.tl})); }catch(e){ pn.appendChild(el("div","tkmsg on bad","계산하지 못했어요: "+(e.message||e))); return; }
-    c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
+    R=adjYears(c,R); c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
     var box=el("div","cv-calc"); pn.appendChild(box); var first=R.rows.length?R.rows[0].k:null, last=R.rows.length?R.rows[R.rows.length-1].k:null;
     var age=first?((new Date().getFullYear()*12+new Date().getMonth()+1)-(Math.floor(first/100)*12+first%100))/12:0;
     tiles(box,[{l:"추가 지급",v:won(R.plus),c:R.plus?"ok":""},{l:"환수",v:won(Math.abs(R.minus)),c:R.minus?"bad":""},{l:"차감 정산액",v:wonS(R.net)+"원",c:R.net>0?"ok":R.net<0?"bad":"",s:R.net>0?"더 줄 돈":R.net<0?"돌려받을 돈":"차이 없음"},
       {l:"정산 기간",v:first?E.ymStr(first)+" ~ "+E.ymStr(last):"-",s:first?Math.floor(age)+"년 "+Math.round((age%1)*12)+"개월 전부터":"",c:""}]);
+    if(R.yrsAdj) pn.appendChild(el("div","hb-note","근무연수 기산일이 "+kd(p.ys0)+"에서 "+kd(p.ys1)+"로 바뀌어 정근수당·가산금 "+R.yrsAdj+"건을 다시 셈했어요. 비고 칸에 '근무연수 ○→○년'이 붙은 달이에요."));
+    else if(p.ys0&&p.ys1&&p.ys0!==p.ys1) pn.appendChild(el("div","hb-note","근무연수 기산일을 바꿨지만 지급률·가산금 구간이 바뀌는 달이 없거나, 급여 파일에 정근수당 항목이 없어 다시 셀 것이 없었어요."));
     if(R.missingYears.length) pn.appendChild(el("div","hb-note",R.missingYears.join(", ")+"년 봉급표가 없어 그 해는 계산하지 못했어요. 정정 단계 '봉급표 더하기'에서 넣어 주세요."));
     if(R.flagged) pn.appendChild(el("div","hb-note","자동으로 셀 수 없는 달이 "+R.flagged+"개 있어요. 아래 표에서 노란 줄의 기지급 호봉을 골라 주세요."));
     if(R.plus||R.minus) pn.appendChild(el("div","hb-note","덜 준 봉급은 기간과 관계없이 잘못 발령한 달부터 모두 소급해 정산해요. 교원이 청구할 수 있는 기간은 호봉정정 발령일부터 3년, 더 준 봉급의 환수는 정정 발령일부터 5년이에요(국가재정법 제96조·지방재정법 제82조). 달마다 5년을 따로 세지 않아요."));
@@ -5911,7 +5972,7 @@ function build(root){
     law(pn,"정근수당 등 봉급에 비례하는 수당은 봉급 차이만큼 다시 셈하고, 정액급식비 같은 정액·실적 수당은 빼요. 실제 지급·환수는 나이스 소급 처리로 해요.");
   };
   function xlsxOut(c,R){ var items=Object.keys(R.byItem), wb=XLSX.utils.book_new();
-    var s1=[["호봉정정 급여정산"],["성명",c.name],["대상",KIND[c.pay.kind]+(c.pay.kind==="G"?" "+c.pay.grade+"급":"")],["정정 소급 적용일",c.pay.start],["정당 호봉",c.pay.tl.map(function(x){ return E.ymStr(x.from)+"부터 "+x.h+"호봉"; }).join(", ")],[],["추가 지급",R.plus],["환수",R.minus],["차감 정산액",R.net],[],["연도","차액"]];
+    var s1=[["호봉정정 급여정산"],["소속",c.pay.org||""],["성명",c.name],["정정 사유",c.pay.why||""],["대상",KIND[c.pay.kind]+(c.pay.kind==="G"?" "+c.pay.grade+"급":"")],["정정 소급 적용일",c.pay.start],["정당 호봉",c.pay.tl.map(function(x){ return E.ymStr(x.from)+"부터 "+x.h+"호봉"; }).join(", ")]].concat(R.yrsAdj?[["근무연수 기산일",c.pay.ys0+" → "+c.pay.ys1]]:[]).concat([[],["추가 지급",R.plus],["환수",R.minus],["차감 정산액",R.net],[],["연도","차액"]]);
     Object.keys(R.byYear).forEach(function(y){ s1.push([y+"년",R.byYear[y]]); }); s1.push([]); s1.push(["항목","기지급","정당 지급","차액"]); items.forEach(function(n){ var x=R.byItem[n]; s1.push([n,x.paid,x.due,x.diff]); });
     var s2=[["월","기지급 호봉","정당 호봉"].concat([].concat.apply([],items.map(function(n){ return [n+" 기지급",n+" 정당",n+" 차액"]; }))).concat(["합계","비고"])];
     R.rows.forEach(function(r){ var row=[E.ymStr(r.k),r.paidH||"",r.trueH||""], sum=0; items.forEach(function(n){ var x=r.items.filter(function(y){ return y.name===n; })[0]; if(x){ row.push(x.paid,x.due,x.diff); sum+=x.diff; } else row.push("","",""); }); row.push(sum,[].concat(r.notes||[]).join(" ")); s2.push(row); });
@@ -5919,12 +5980,12 @@ function build(root){
     var out=XLSX.write(wb,{bookType:"xlsx",type:"array"}); saveFile(new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"호봉정정정산_"+(c.name||"이름없음")+"_"+today()+".xlsx").then(function(){ toast("엑셀로 저장했어요."); },function(e){ toast(e.message); }); }
   function printPay(c,R){ var P=document.getElementById("hbPrint"); if(!P){ P=el("div"); P.id="hbPrint"; document.body.appendChild(P); }
     var e=function(s){ return String(s==null?"":s).replace(/[&<>]/g,function(x){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[x]; }); }, n=function(v){ return (Math.round(v||0)).toLocaleString("ko-KR"); };
-    var h="<h1>호봉정정 급여 정산</h1><table><tr><th>성명</th><td>"+e(c.name)+"</td><th>대상</th><td>"+e(KIND[c.pay.kind])+"</td></tr><tr><th>소급 적용일</th><td>"+e(kd(c.pay.start))+"</td><th>정당 호봉</th><td>"+e(c.pay.tl.map(function(x){ return E.ymStr(x.from)+"부터 "+x.h+"호봉"; }).join(", "))+"</td></tr><tr><th>추가 지급</th><td class=r>"+n(R.plus)+"</td><th>환수</th><td class=r>"+n(R.minus)+"</td></tr><tr><th>차감 정산액</th><td class=r colspan=3><b>"+n(R.net)+"원</b></td></tr></table>";
-    h+="<table><tr><th>월</th><th>기지급 호봉</th><th>정당 호봉</th><th>차액</th></tr>"+R.rows.map(function(r){ var s=r.items.reduce(function(a,x){ return a+(x.diff||0); },0); return "<tr><td>"+E.ymStr(r.k)+"</td><td class=r>"+(r.paidH||"")+"</td><td class=r>"+(r.trueH||"")+"</td><td class=r>"+n(s)+"</td></tr>"; }).join("")+"</table><p style='font-size:8.5pt'>근거: 공무원보수규정 별표 11·3</p>";
+    var h="<h1>호봉정정 급여 정산</h1><table><tr><th>소속</th><td>"+e(c.pay.org)+"</td><th>성명</th><td>"+e(c.name)+"</td></tr><tr><th>대상</th><td>"+e(KIND[c.pay.kind]+(c.pay.kind==="G"?" "+c.pay.grade+"급":""))+"</td><th>정정 사유</th><td>"+e(c.pay.why)+"</td></tr>"+(R.yrsAdj?"<tr><th>근무연수 기산일</th><td colspan=3>"+e(kd(c.pay.ys0))+" → "+e(kd(c.pay.ys1))+" (정근수당·가산금 다시 셈)</td></tr>":"")+"<tr><th>소급 적용일</th><td>"+e(kd(c.pay.start))+"</td><th>정당 호봉</th><td>"+e(c.pay.tl.map(function(x){ return E.ymStr(x.from)+"부터 "+x.h+"호봉"; }).join(", "))+"</td></tr><tr><th>추가 지급</th><td class=r>"+n(R.plus)+"</td><th>환수</th><td class=r>"+n(R.minus)+"</td></tr><tr><th>차감 정산액</th><td class=r colspan=3><b>"+n(R.net)+"원</b></td></tr></table>";
+    h+="<table><tr><th>월</th><th>기지급 호봉</th><th>정당 호봉</th><th>차액</th></tr>"+R.rows.map(function(r){ var s=r.items.reduce(function(a,x){ return a+(x.diff||0); },0); return "<tr><td>"+E.ymStr(r.k)+"</td><td class=r>"+(r.paidH||"")+"</td><td class=r>"+(r.trueH||"")+"</td><td class=r>"+n(s)+"</td></tr>"; }).join("")+"</table><p style='font-size:8.5pt'>근거: 공무원보수규정 제18조·별표 11·3"+(R.yrsAdj?", 공무원수당 등에 관한 규정 제7조·별표 2":"")+"</p>";
     P.innerHTML=h; document.body.classList.add("hb-printing"); var done=function(){ document.body.classList.remove("hb-printing"); P.innerHTML=""; window.removeEventListener("afterprint",done); }; window.addEventListener("afterprint",done); setTimeout(function(){ window.print(); },60); }
 
   /* 붙여 넣어 더한 봉급표 다시 싣기 */
-  try{ var ex=lsGet("hb.pay",{}); Object.keys(ex).forEach(function(k){ var o={}; o[ex[k].y]=E.parsePaste(ex[k].t,ex[k].k); E.loadPay(o,"붙여넣기"); }); }catch(e){}
+  try{ var ex=lsGet("hb.pay",{}); Object.keys(ex).forEach(function(k){ try{ var o={}; o[ex[k].y]=ex[k].d||E.parsePaste(ex[k].t,ex[k].k); E.loadPay(o,ex[k].d?"엑셀":"붙여넣기"); }catch(e){} }); }catch(e){}
   if(!HOBONG||!E.compute){ app.appendChild(el("div","tkmsg on bad","계산 엔진을 불러오지 못했어요.")); return; }
   draw();
 }

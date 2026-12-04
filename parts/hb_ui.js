@@ -145,12 +145,15 @@ function jtGet(p,y){ y=+y||new Date().getFullYear(); return y>=2025?JTP.c:y>=202
 function jtAt(T,n){ for(var i=0;i<T.length;i++) if(n<+T[i][0]) return T[i]; return T[T.length-1]; }
 function yrsAt(base,k){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(base||""); if(!m) return null; var Y=Math.floor(k/100), M=k%100, n=Y-(+m[1]); if(M<+m[2]||(M===+m[2]&&+m[3]>1)) n--; return n<0?0:n; }
 function payOf(c,r){ var P=E.PAY&&E.PAY[Math.floor(r.k/100)], h=r.trueH, v; if(!P||!h) return null; v=c.pay.kind==="G"?(P.G&&P.G[+c.pay.grade]||[])[h-1]:(P.T||[])[h-1]; return v==null?null:v; }
-function adjYears(c,R,files){ var p=c.pay; R.yrsAdj=0; if(!p.ys0||!p.ys1||p.ys0===p.ys1) return R;
-  /* 엔진은 정근수당 가산금을 '호봉과 무관'으로 빼므로, 근무연수가 바뀌면 급여 파일(봉급표로 만든 해 포함)의 가산금을 정산 줄로 끌어온다 */
+function adjYears(c,R,files){ var p=c.pay; R.yrsAdj=0;
+  /* 엔진은 정근수당 가산금을 '호봉과 무관'으로 빼지만, 결과지에는 늘 넣는다(급여 파일·봉급표로 만든 해의 금액 그대로, 근무연수가 바뀌면 다시 셈).
+     나이스는 추가가산금을 따로 주므로 가산금이 있는 달에는 추가가산금 줄도 만든다(없으면 0) — 근무연수가 늘어 20년을 넘기면 여기서 생긴다 */
   var byY={}; (files||[]).forEach(function(f){ (byY[f.year]=byY[f.year]||[]).push(f); }); var pulled={};
-  R.rows.forEach(function(r){ var y=Math.floor(r.k/100), m=r.k%100; (byY[y]||[]).forEach(function(f){ Object.keys(f.items||{}).forEach(function(n){ if(!/정근수당.*가산/.test(n)) return; var v=(f.items[n]||{})[m]; if(v==null||r.items.some(function(x){ return x.name===n; })) return; r.items.push({name:n,paid:v,due:v,diff:0}); pulled[n]=1; }); }); });
-  if(R.excluded) R.excluded=R.excluded.filter(function(x){ return !pulled[x.name]; });
-  var sep=Object.keys(R.byItem).concat([].concat.apply([],(files||[]).map(function(f){ return Object.keys(f.items||{}); }))).some(function(n){ return /추가\s*가산/.test(n); });
+  R.rows.forEach(function(r){ var y=Math.floor(r.k/100), m=r.k%100; (byY[y]||[]).forEach(function(f){ Object.keys(f.items||{}).forEach(function(n){ if(!/정근수당.*가산/.test(n)) return; var v=(f.items[n]||{})[m]; if(v==null||r.items.some(function(x){ return x.name===n; })) return; r.items.push({name:n,paid:v,due:v,diff:0}); pulled[n]=1; }); });
+    if(r.items.some(function(x){ return /정근수당.*가산/.test(x.name)&&!/추가/.test(x.name); })&&!r.items.some(function(x){ return /추가\s*가산/.test(x.name); })){ r.items.push({name:"정근수당추가가산금",paid:0,due:0,diff:0}); pulled["정근수당추가가산금"]=1; } });
+  if(R.excluded) R.excluded=R.excluded.filter(function(x){ return !/정근수당.*가산/.test(x.name); });
+  Object.keys(pulled).forEach(function(n){ var b=R.byItem[n]=R.byItem[n]||{paid:0,due:0,diff:0}; R.rows.forEach(function(r){ r.items.forEach(function(x){ if(x.name===n){ b.paid+=x.paid||0; b.due+=x.due||0; } }); }); });
+  if(!p.ys0||!p.ys1||p.ys0===p.ys1) return R; var sep=true;
   /* 엔진의 추가 지급·환수 합계가 항목 단위인지 달 단위인지 보고 같은 방식으로 다시 셈 */
   function pos(){ var a=0,b=0; R.rows.forEach(function(r){ var t=0; r.items.forEach(function(x){ if(x.diff>0) a+=x.diff; t+=x.diff||0; }); if(t>0) b+=t; }); return [a,b]; }
   var pp=pos(), byRow=Math.abs(pp[1]-R.plus)<1&&Math.abs(pp[0]-R.plus)>=1, n=0;
@@ -252,13 +255,12 @@ function lateRaise(f,kind,grade){ var y=+f.year, b=f.items&&f.items["본봉"]; i
 var HOLI={2010:["02-14","09-22"],2011:["02-03","09-12"],2012:["01-23","09-30"],2013:["02-10","09-19"],2014:["01-31","09-08"],2015:["02-19","09-27"],2016:["02-08","09-15"],2017:["01-28","10-04"],2018:["02-16","09-24"],2019:["02-05","09-13"],2020:["01-25","10-01"],2021:["02-12","09-21"],2022:["02-01","09-10"],2023:["01-22","09-29"],2024:["02-10","09-17"],2025:["01-29","10-06"],2026:["02-17","09-25"]};
 function ysBase(c){ var p=c.pay; if(p.ys0) return p.ys0; var f=Object.keys(p.files||{}).map(function(k){ return p.files[k].first; }).filter(Boolean).sort(); return f[0]||""; }
 function synthFiles(c,a){ var p=c.pay, out=[], miss=[], noRate=false; if(p.synth===false) return {files:out,miss:miss,years:[]};
-  var sepReal=a.files.some(function(f){ return Object.keys(f.items||{}).some(function(n){ return /추가\s*가산/.test(n); }); });
   var FP=fillPaid(E.paidTimelineOnly(a)), by={}, base=ysBase(c), f10=function(v){ return Math.floor(v/10)*10; };
   FP.list.forEach(function(x){ if(!x.est) return; var y=Math.floor(x.k/100), m=x.k%100; if(FP.gap.indexOf(y)<0) return; var v=payAt(y,x.h,p.kind,p.grade); if(v==null){ miss.push(x.k); return; }
     var it=by[y]=by[y]||{"본봉":{},"정근수당":{},"명절휴가비":{}}; it["본봉"][m]=v;
     var n=base?yrsAt(base,x.k):null, jr=n==null?null:jtAt(jtGet(p,y),n);
     if(m===1||m===7){ if(n==null) noRate=true; else { var r=+jr[1]; if(r) it["정근수당"][m]=f10(v*r/100); } }
-    if(jr){ if(sepReal){ (it["정근수당가산금"]=it["정근수당가산금"]||{})[m]=+jr[2]; (it["정근수당추가가산금"]=it["정근수당추가가산금"]||{})[m]=+jr[3]; } else (it["정근수당가산금"]=it["정근수당가산금"]||{})[m]=+jr[2]+(+jr[3]); }
+    if(jr){ (it["정근수당가산금"]=it["정근수당가산금"]||{})[m]=+jr[2]; if(+jr[3]) (it["정근수당추가가산금"]=it["정근수당추가가산금"]||{})[m]=+jr[3]; }
     (HOLI[y]||[]).forEach(function(d){ if(+d.slice(0,2)===m) it["명절휴가비"][m]=(it["명절휴가비"][m]||0)+f10(v*0.6); }); });
   Object.keys(by).forEach(function(y){ var it=by[y]; Object.keys(it).forEach(function(n){ if(!Object.keys(it[n]).length) delete it[n]; }); out.push({year:+y,name:"",job:"",status:"",grade:null,hobong:null,items:it,file:"(파일 없음 · 봉급표)",synth:true}); });
   return {files:out,miss:miss,years:Object.keys(by).map(Number),noRate:noRate,base:base}; }
@@ -702,7 +704,10 @@ function build(root){
       sn:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD,fill:{fgColor:{rgb:"FFF2CC"}}}, u:{font:{name:F,sz:9},alignment:{horizontal:"right"}},
       l:{font:{name:F,sz:10,bold:true},fill:{fgColor:{rgb:"D9E1F2"}},border:BD,alignment:{vertical:"center",wrapText:true}}, v:{font:{name:F,sz:10},border:BD,alignment:{vertical:"center",wrapText:true}}, vn:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD}};
     var sty=function(ws,r,c,k){ var a=XLSX.utils.encode_cell({r:r,c:c}); if(!ws[a]) ws[a]={t:"s",v:""}; ws[a].s=ST[k]; if(ST[k].numFmt&&ws[a].t==="n") ws[a].z=ST[k].numFmt; };
-    var hbAt=function(r){ return r?hbName(r.paidH,p.kind)+"→"+hbName(r.trueH,p.kind):""; };
+    /* 사정호봉: 그해 안에서 기지급→정당 호봉이 바뀌면 바뀐 달마다 나눠 적음(예: 28호봉→28호봉(1~3월), 29호봉→28호봉(4~12월)) */
+    var hbAt=function(rows){ var o=[]; rows.forEach(function(r){ var l=o[o.length-1]; if(l&&l.a===r.paidH&&l.b===r.trueH) l.to=r.k; else o.push({a:r.paidH,b:r.trueH,from:r.k,to:r.k}); });
+      var ml=function(k){ return K?E.ymStr(k):(k%100)+"월"; }, mr=function(x){ return x.from===x.to?ml(x.from):(K?E.ymStr(x.from):x.from%100)+"~"+ml(x.to); };
+      return o.map(function(x){ return hbName(x.a,p.kind)+"→"+hbName(x.b,p.kind)+(o.length>1?"("+mr(x)+")":""); }).join(", "); };
     var gk=function(k){ var y=Math.floor(k/100), m=k%100; return K?(m>=3?y:y-1):y; }, groups={}; R.rows.forEach(function(r){ (groups[gk(r.k)]=groups[gk(r.k)]||[]).push(r); });
     var tl=p.tl.map(function(x){ return E.ymStr(x.from)+" "+hbName(x.h,p.kind); }).join(", ");
     /* 요약 */
@@ -721,7 +726,7 @@ function build(root){
     /* 해마다 */
     Object.keys(groups).forEach(function(g){ var rows=groups[g], first=rows[0].k, last=rows[rows.length-1].k, gu={}; rows.forEach(function(r){ r.items.forEach(function(x){ if(used[x.name]&&((x.paid||0)!==0||(x.due||0)!==0)) gu[x.name]=1; }); });
       var items=Object.keys(gu).sort(ordSort); if(!items.length) items=["본봉"]; var n=items.length, tc=1+n*3;
-      var A=[[who+" "+nm+" 보수 지급내역("+g+(K?"학년도":"년")+")"],["직.성명: "+who+" "+nm+(p.org?" ("+p.org+")":"")],[(K?"근무기간: ":"정산 기간: ")+E.ymStr(first)+" ~ "+E.ymStr(last)],["사정호봉: "+hbAt(rows[0])+(R.yrsAdj?" (근무연수 기산일: "+kd(p.ys0)+"→"+kd(p.ys1)+")":"")]];
+      var A=[[who+" "+nm+" 보수 지급내역("+g+(K?"학년도":"년")+")"],["직.성명: "+who+" "+nm+(p.org?" ("+p.org+")":"")],[(K?"근무기간: ":"정산 기간: ")+E.ymStr(first)+" ~ "+E.ymStr(last)],["사정호봉: "+hbAt(rows)+(R.yrsAdj?" (근무연수 기산일: "+kd(p.ys0)+"→"+kd(p.ys1)+")":"")]];
       var u=[]; u[tc+2]="(단위: 원)"; A.push(u);
       var h1=["구분"], h2=[""]; items.forEach(function(x){ h1.push(x,"",""); h2.push("실지급액(1)","정당지급액(2)","차액(3=1-2)"); }); h1.push("실지급액 합계(1)","정당지급액 합계(2)","차액 합계(3=1-2)"); h2.push("","",""); A.push(h1,h2);
       var r0=A.length, tot=Array(tc+3).fill(0); rows.forEach(function(r,ix){ var y=Math.floor(r.k/100), m=r.k%100, line=[ix===0||m===1?y+". "+m:String(m)], R1=A.length+1, sp=0, sd=0;

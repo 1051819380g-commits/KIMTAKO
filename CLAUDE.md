@@ -11,3 +11,4 @@
 - 공개 주소: https://gn-edu-checklist.pages.dev (Cloudflare Pages, main 자동 배포). 옛 github.io/KIMTAKO는 gh-redirect 브랜치가 새 주소로 넘김.
 - `_redirects`: 저장소 안내 파일(CLAUDE.md)이 주소로 열리지 않게 첫 화면으로 돌림.
 - `index.html`(공개판), `test.html`(시험판) 흐름도 페이지와 `tools/` — 계속 이 저장소에서 작업한다.
+- 2026-12-04부터 **공개판 도구 모음은 AI 품의(pumui)만** 둔다(사용자 결정). test.html로 index.html을 다시 만들 때 index의 TKMETA tools를 pumui 하나로 다시 줄이고, 사용법의 도구 안내 문구도 AI 품의만 남긴다. tools/app.js는 두 판이 같이 쓰지만 TKMETA에 없는 도구는 공개판에서 열리지 않는다(달력으로 돌아감).

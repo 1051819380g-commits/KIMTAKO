@@ -5471,6 +5471,8 @@ function saveFile(b,n){ var f=TK().saveFile; return f?f(b,n):Promise.resolve(); 
 var LIB={};
 function loadJs(urls){ return urls.reduce(function(p,u){ return p.catch(function(){ return new Promise(function(ok,no){ var s=document.createElement("script"); s.src=u; s.onload=ok; s.onerror=function(){ s.remove(); no(new Error("불러오기 실패")); }; document.head.appendChild(s); }); }); },Promise.reject()); }
 function needXLSX(){ if(window.XLSX) return Promise.resolve(); return LIB.x||(LIB.x=loadJs(["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"]).catch(function(){ LIB.x=null; throw new Error("엑셀 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."); })); }
+/* 결과지 엑셀은 테두리·음영·천 단위 쉼표를 쓰려고 서식 지원판(xlsx-js-style, SheetJS 0.18.5 기반)으로 저장. 못 불러오면 서식 없이 저장 */
+function needXS(){ if(window.XLSX&&XLSX.style_version) return Promise.resolve(); return LIB.s||(LIB.s=loadJs(["https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js","https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"]).catch(function(){ LIB.s=null; return needXLSX(); })); }
 function needPDF(){ if(window.pdfjsLib) return Promise.resolve(); return LIB.p||(LIB.p=loadJs(["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js","https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"])
   .then(function(){ return loadJs(["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js","https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"]).catch(function(){}); })
   .then(function(){ try{ pdfjsLib.GlobalWorkerOptions.workerSrc=""; }catch(e){} }).catch(function(){ LIB.p=null; throw new Error("PDF 읽기 도구를 불러오지 못했어요."); })); }
@@ -6098,7 +6100,7 @@ function build(root){
     if(R.flagged) pn.appendChild(el("div","hb-note","자동으로 셀 수 없는 달이 "+R.flagged+"개 있어요. 아래 표에서 노란 줄의 기지급 호봉을 골라 주세요."));
     if(R.plus||R.minus) pn.appendChild(el("div","hb-note","덜 준 봉급은 기간과 관계없이 잘못 발령한 달부터 모두 소급해 정산해요. 교원이 청구할 수 있는 기간은 호봉정정 발령일부터 3년, 더 준 봉급의 환수는 정정 발령일부터 5년이에요(국가재정법 제96조·지방재정법 제82조). 달마다 5년을 따로 세지 않아요."));
     var bar=el("div","hb-bar"); pn.appendChild(bar);
-    bar.appendChild(btn("엑셀로 저장","btn",function(){ needXLSX().then(function(){ xlsxOut(c,R); }).catch(function(e){ toast(e.message); }); }));
+    bar.appendChild(btn("엑셀로 저장","btn",function(){ needXS().then(function(){ xlsxOut(c,R); }).catch(function(e){ toast(e.message); }); }));
     bar.appendChild(btn("인쇄·PDF","btn ghost",function(){ printPay(c,R); }));
     var items=Object.keys(R.byItem).filter(function(n){ return R.rows.some(function(r){ return r.items.some(function(x){ return x.name===n&&(x.diff||x.flag); }); }); });
     sub(pn,"항목별"); var tw=el("div","hb-tw"), tb=el("table","hb-t"); tw.appendChild(tb); pn.appendChild(tw);
@@ -6120,34 +6122,56 @@ function build(root){
     law(pn,"정근수당 등 봉급에 비례하는 수당은 봉급 차이만큼 다시 셈하고, 정액급식비 같은 정액·실적 수당은 빼요. 실제 지급·환수는 나이스 소급 처리로 해요.");
   };
   /* 엑셀 결과지: 요약 + 해마다 한 시트(기간제는 학년도). 항목마다 실지급액(1)·정당지급액(2)·차액(3=1-2), 달마다 합계, 소계 */
+  /* 엑셀 결과지: 요약 + 해마다 한 시트(기간제는 학년도). 보내 준 결과 양식대로 항목마다 실지급액(1)·정당지급액(2)·차액(3=1-2), 합계, 소계. 테두리·머리글 음영·쉼표 */
   function xlsxOut(c,R){ var wb=XLSX.utils.book_new(), p=c.pay, K=p.kind==="K", nm=c.name||"", who=KIND[p.kind]+(p.kind==="G"?" "+p.grade+"급":"");
     var ORD=["본봉","정근수당","명절휴가비","정근수당가산금","정근수당추가가산금","연가보상비","시간외근무수당(정액분)","시간외근무수당(초과분)"];
+    var ordSort=function(a,b){ var ia=ORD.indexOf(a), ib=ORD.indexOf(b); if(ia<0&&ib<0) return a<b?-1:1; return (ia<0?99:ia)-(ib<0?99:ib); };
     var used={}; R.rows.forEach(function(r){ r.items.forEach(function(x){ if((x.paid||0)!==0||(x.due||0)!==0) used[x.name]=1; }); });
-    var items=Object.keys(used).sort(function(a,b){ var ia=ORD.indexOf(a), ib=ORD.indexOf(b); if(ia<0&&ib<0) return a<b?-1:1; return (ia<0?99:ia)-(ib<0?99:ib); });
     var col=function(n){ var t=""; n++; while(n){ var m=(n-1)%26; t=String.fromCharCode(65+m)+t; n=Math.floor((n-1)/26); } return t; };
+    var NUM="#,##0;-#,##0;\"-\"", ln={style:"thin",color:{rgb:"808080"}}, BD={top:ln,bottom:ln,left:ln,right:ln}, F="맑은 고딕";
+    var ST={t:{font:{name:F,sz:15,bold:true},alignment:{horizontal:"center",vertical:"center"}}, i:{font:{name:F,sz:10}},
+      h:{font:{name:F,sz:10,bold:true},fill:{fgColor:{rgb:"D9E1F2"}},alignment:{horizontal:"center",vertical:"center",wrapText:true},border:BD},
+      m:{font:{name:F,sz:10},alignment:{horizontal:"center"},border:BD}, n:{font:{name:F,sz:10},numFmt:NUM,border:BD},
+      d:{font:{name:F,sz:10,color:{rgb:"1F4E79"}},numFmt:NUM,border:BD,fill:{fgColor:{rgb:"F2F2F2"}}},
+      s:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD,fill:{fgColor:{rgb:"FFF2CC"}},alignment:{horizontal:"center"}},
+      sn:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD,fill:{fgColor:{rgb:"FFF2CC"}}}, u:{font:{name:F,sz:9},alignment:{horizontal:"right"}},
+      l:{font:{name:F,sz:10,bold:true},fill:{fgColor:{rgb:"D9E1F2"}},border:BD,alignment:{vertical:"center",wrapText:true}}, v:{font:{name:F,sz:10},border:BD,alignment:{vertical:"center",wrapText:true}}, vn:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD}};
+    var sty=function(ws,r,c,k){ var a=XLSX.utils.encode_cell({r:r,c:c}); if(!ws[a]) ws[a]={t:"s",v:""}; ws[a].s=ST[k]; if(ST[k].numFmt&&ws[a].t==="n") ws[a].z=ST[k].numFmt; };
+    var hbAt=function(r){ return r?hbName(r.paidH,p.kind)+"→"+hbName(r.trueH,p.kind):""; };
+    var gk=function(k){ var y=Math.floor(k/100), m=k%100; return K?(m>=3?y:y-1):y; }, groups={}; R.rows.forEach(function(r){ (groups[gk(r.k)]=groups[gk(r.k)]||[]).push(r); });
     var tl=p.tl.map(function(x){ return E.ymStr(x.from)+" "+hbName(x.h,p.kind); }).join(", ");
     /* 요약 */
-    var s0=[["호봉정정 급여 정산 — "+nm],["소속",p.org||""],["직·성명",who+" "+nm],["정정 사유",p.why||""],["정정 소급 적용일",kd(p.start)],["정당 호봉",tl]].concat(R.yrsAdj?[["근무연수 기산일",kd(p.ys0)+" → "+kd(p.ys1)]]:[]).concat([[],["추가 지급(덜 준 돈)",R.plus],["환수(더 준 돈)",Math.abs(R.minus)],["차감 정산액(+ 더 줄 돈, − 돌려받을 돈)",R.net],[],[K?"학년도":"연도","실지급액 합계(1)","정당지급액 합계(2)","차액(3=1-2)"]]);
-    var gk=function(k){ var y=Math.floor(k/100), m=k%100; return K?(m>=3?y:y-1):y; }, groups={};
-    R.rows.forEach(function(r){ (groups[gk(r.k)]=groups[gk(r.k)]||[]).push(r); });
+    var info=[["소속",p.org||""],["직·성명",who+" "+nm],["정정 사유",p.why||""],["정정 소급 적용일",kd(p.start)],["정당 호봉",tl]].concat(R.yrsAdj?[["근무연수 기산일",kd(p.ys0)+" → "+kd(p.ys1)]]:[]);
+    var s0=[["호봉정정 급여 정산 — "+nm],[]].concat(info).concat([[],["추가 지급(덜 준 돈)",R.plus],["환수(더 준 돈)",Math.abs(R.minus)],["차감 정산액(+ 더 줄 돈, − 돌려받을 돈)",R.net],[]]);
+    var yh=s0.length; s0.push([K?"학년도":"연도","실지급액 합계(1)","정당지급액 합계(2)","차액(3=1-2)"]);
     Object.keys(groups).forEach(function(g){ var a=0,b=0; groups[g].forEach(function(r){ r.items.forEach(function(x){ if(used[x.name]){ a+=x.paid||0; b+=x.due||0; } }); }); s0.push([g+(K?"학년도":"년"),a,b,a-b]); });
-    s0.push([]); s0.push(["차액(3=1-2)이 +면 더 준 돈(환수), −면 덜 준 돈(추가 지급)이에요."]);
-    var w0=XLSX.utils.aoa_to_sheet(s0); w0["!cols"]=[{wch:30},{wch:18},{wch:18},{wch:16}]; XLSX.utils.book_append_sheet(wb,w0,"요약");
+    var ye=s0.length; s0.push([]); s0.push(["차액(3=1-2)이 +면 더 준 돈(환수), −면 덜 준 돈(추가 지급)이에요."]);
+    var chk=R.rows.filter(function(r){ return r.flag&&(r.notes||[]).length; }); if(chk.length){ s0.push([]); s0.push(["직접 확인할 달"]); chk.forEach(function(r){ s0.push([E.ymStr(r.k),[].concat(r.notes).join(" · ")]); }); }
+    var w0=XLSX.utils.aoa_to_sheet(s0); w0["!cols"]=[{wch:34},{wch:20},{wch:20},{wch:18}]; w0["!merges"]=[{s:{r:0,c:0},e:{r:0,c:3}}]; sty(w0,0,0,"t");
+    for(var q=2;q<2+info.length;q++){ sty(w0,q,0,"l"); w0["!merges"].push({s:{r:q,c:1},e:{r:q,c:3}}); for(var q2=1;q2<4;q2++) sty(w0,q,q2,"v"); }
+    for(q=yh-4;q<yh-1;q++){ sty(w0,q,0,"l"); sty(w0,q,1,"vn"); }
+    for(q=0;q<4;q++) sty(w0,yh,q,"h"); for(q=yh+1;q<ye;q++){ sty(w0,q,0,"m"); for(q2=1;q2<4;q2++) sty(w0,q,q2,q2===3?"d":"n"); }
+    if(chk.length){ sty(w0,ye+3,0,"l"); var cs=ye+4; for(q=cs;q<cs+chk.length;q++){ sty(w0,q,0,"m"); sty(w0,q,1,"v"); w0["!merges"].push({s:{r:q,c:1},e:{r:q,c:3}}); } }
+    XLSX.utils.book_append_sheet(wb,w0,"요약");
     /* 해마다 */
     Object.keys(groups).forEach(function(g){ var rows=groups[g], first=rows[0].k, last=rows[rows.length-1].k, gu={}; rows.forEach(function(r){ r.items.forEach(function(x){ if(used[x.name]&&((x.paid||0)!==0||(x.due||0)!==0)) gu[x.name]=1; }); });
-      var items=Object.keys(gu).sort(function(a,b){ var ia=ORD.indexOf(a), ib=ORD.indexOf(b); if(ia<0&&ib<0) return a<b?-1:1; return (ia<0?99:ia)-(ib<0?99:ib); }); if(!items.length) items=["본봉"]; var n=items.length, tc=1+n*3;
-      var A=[[nm+" 보수 지급내역("+g+(K?"학년도":"년")+")"],["직·성명: "+who+" "+nm+(p.org?" ("+p.org+")":"")],["정산 기간: "+E.ymStr(first)+" ~ "+E.ymStr(last)],["정정 내용: "+(p.why?p.why+" · ":"")+"정당 호봉 "+tl]];
+      var items=Object.keys(gu).sort(ordSort); if(!items.length) items=["본봉"]; var n=items.length, tc=1+n*3;
+      var A=[[who+" "+nm+" 보수 지급내역("+g+(K?"학년도":"년")+")"],["직.성명: "+who+" "+nm+(p.org?" ("+p.org+")":"")],[(K?"근무기간: ":"정산 기간: ")+E.ymStr(first)+" ~ "+E.ymStr(last)],["사정호봉: "+hbAt(rows[0])+(R.yrsAdj?" (근무연수 기산일: "+kd(p.ys0)+"→"+kd(p.ys1)+")":"")]];
       var u=[]; u[tc+2]="(단위: 원)"; A.push(u);
-      var h1=["구분"], h2=[""]; items.forEach(function(x){ h1.push(x,"",""); h2.push("실지급액(1)","정당지급액(2)","차액(3=1-2)"); }); h1.push("실지급액 합계(1)","정당지급액 합계(2)","차액 합계(3=1-2)","비고"); h2.push("","","",""); A.push(h1,h2);
+      var h1=["구분"], h2=[""]; items.forEach(function(x){ h1.push(x,"",""); h2.push("실지급액(1)","정당지급액(2)","차액(3=1-2)"); }); h1.push("실지급액 합계(1)","정당지급액 합계(2)","차액 합계(3=1-2)"); h2.push("","",""); A.push(h1,h2);
       var r0=A.length, tot=Array(tc+3).fill(0); rows.forEach(function(r,ix){ var y=Math.floor(r.k/100), m=r.k%100, line=[ix===0||m===1?y+". "+m:String(m)], R1=A.length+1, sp=0, sd=0;
         items.forEach(function(x,j){ var it=r.items.filter(function(q){ return q.name===x; })[0], a=it?it.paid||0:0, b=it?it.due||0:0, cp=col(1+j*3), cd=col(2+j*3); line.push(a,b,{t:"n",f:cp+R1+"-"+cd+R1,v:a-b}); sp+=a; sd+=b; tot[1+j*3]+=a; tot[2+j*3]+=b; tot[3+j*3]+=a-b; });
         var pc=[], dc=[], fc=[]; items.forEach(function(x,j){ pc.push(col(1+j*3)+R1); dc.push(col(2+j*3)+R1); fc.push(col(3+j*3)+R1); });
-        line.push({t:"n",f:"SUM("+pc.join(",")+")",v:sp},{t:"n",f:"SUM("+dc.join(",")+")",v:sd},{t:"n",f:"SUM("+fc.join(",")+")",v:sp-sd},[].concat(r.notes||[]).join(" · ")); tot[tc]+=sp; tot[tc+1]+=sd; tot[tc+2]+=sp-sd; A.push(line); });
+        line.push({t:"n",f:"SUM("+pc.join(",")+")",v:sp},{t:"n",f:"SUM("+dc.join(",")+")",v:sd},{t:"n",f:"SUM("+fc.join(",")+")",v:sp-sd}); tot[tc]+=sp; tot[tc+1]+=sd; tot[tc+2]+=sp-sd; A.push(line); });
       var r1=A.length, sub=["소계"]; for(var j=1;j<=tc+2;j++) sub.push({t:"n",f:"SUM("+col(j)+(r0+1)+":"+col(j)+r1+")",v:tot[j]}); A.push(sub);
-      var ws=XLSX.utils.aoa_to_sheet(A), mg=[{s:{r:0,c:0},e:{r:0,c:tc+3}},{s:{r:5,c:0},e:{r:6,c:0}}];
-      items.forEach(function(x,j){ mg.push({s:{r:5,c:1+j*3},e:{r:5,c:3+j*3}}); }); for(var k2=0;k2<4;k2++) mg.push({s:{r:5,c:tc+k2},e:{r:6,c:tc+k2}});
-      ws["!merges"]=mg; ws["!cols"]=[{wch:9}].concat(Array(tc-1+3).fill({wch:13})).concat([{wch:24}]);
-      XLSX.utils.book_append_sheet(wb,ws,(nm?nm.slice(0,10):"정산")+"("+g+")"); });
+      var ws=XLSX.utils.aoa_to_sheet(A), mg=[{s:{r:0,c:0},e:{r:0,c:tc+2}},{s:{r:5,c:0},e:{r:6,c:0}}];
+      items.forEach(function(x,j){ mg.push({s:{r:5,c:1+j*3},e:{r:5,c:3+j*3}}); }); for(var k2=0;k2<3;k2++) mg.push({s:{r:5,c:tc+k2},e:{r:6,c:tc+k2}});
+      ws["!merges"]=mg; ws["!cols"]=[{wch:9}].concat(Array(tc+2).fill({wch:12})); ws["!rows"]=[{hpt:28},{},{},{},{},{hpt:22},{hpt:22}];
+      sty(ws,0,0,"t"); for(var i2=1;i2<4;i2++) sty(ws,i2,0,"i"); sty(ws,4,tc+2,"u");
+      for(var cc=0;cc<=tc+2;cc++){ sty(ws,5,cc,"h"); sty(ws,6,cc,"h"); }
+      for(var rr=r0;rr<r1;rr++){ sty(ws,rr,0,"m"); for(cc=1;cc<=tc+2;cc++) sty(ws,rr,cc,cc>=tc?(cc===tc+2?"d":"n"):(cc%3===0?"d":"n")); }
+      sty(ws,r1,0,"s"); for(cc=1;cc<=tc+2;cc++) sty(ws,r1,cc,"sn");
+      XLSX.utils.book_append_sheet(wb,ws,((nm?nm.slice(0,10):"정산")+"("+g+")").slice(0,31)); });
     var out=XLSX.write(wb,{bookType:"xlsx",type:"array"}); saveFile(new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"호봉정정정산_"+(nm||"이름없음")+"_"+today()+".xlsx").then(function(){ toast("엑셀로 저장했어요."); },function(e){ toast(e.message); }); }
   function printPay(c,R){ var P=document.getElementById("hbPrint"); if(!P){ P=el("div"); P.id="hbPrint"; document.body.appendChild(P); }
     var e=function(s){ return String(s==null?"":s).replace(/[&<>]/g,function(x){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[x]; }); }, n=function(v){ return (Math.round(v||0)).toLocaleString("ko-KR"); };

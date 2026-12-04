@@ -5684,6 +5684,24 @@ function synthFiles(c,a){ var p=c.pay, out=[], miss=[], noRate=false; if(p.synth
     (HOLI[y]||[]).forEach(function(d){ if(+d.slice(0,2)===m) it["명절휴가비"][m]=(it["명절휴가비"][m]||0)+f10(v*0.6); }); });
   Object.keys(by).forEach(function(y){ var it=by[y]; Object.keys(it).forEach(function(n){ if(!Object.keys(it[n]).length) delete it[n]; }); out.push({year:+y,name:"",job:"",status:"",grade:null,hobong:null,items:it,file:"(파일 없음 · 봉급표)",synth:true}); });
   return {files:out,miss:miss,years:Object.keys(by).map(Number),noRate:noRate,base:base}; }
+/* 교원 시간외근무수당: 단가 = 기준호봉 봉급액 × 비율 ÷ 시간 × 150%(수당규정 제15조②, 2010년 70%/226 · 2011년 59%/226 · 2012년~ 55%/209).
+   기준호봉은 호봉 구간으로 정함(별표 12: 19호봉 이하 18, 20~29호봉 21, 30호봉 이상 23 — 2010~2026 같음, 교감·원감 등 25는 해당 없음).
+   같은 해 안에서는 비율이 같으므로, 구간이 바뀐 달은 '실지급액 × 정당 기준호봉 봉급 ÷ 기지급 기준호봉 봉급'(10원 미만 버림)으로 다시 셈한다 */
+function otBase(h){ h=+h; return h>=30?23:h>=20?21:18; }
+function retotal(R,byRow){ Object.keys(R.byItem).forEach(function(k){ R.byItem[k]={paid:0,due:0,diff:0}; }); Object.keys(R.byYear).forEach(function(y){ R.byYear[y]=0; });
+  var plus=0, minus=0, net=0;
+  R.rows.forEach(function(r){ var y=Math.floor(r.k/100), t=0; r.items.forEach(function(x){ var b=R.byItem[x.name]=R.byItem[x.name]||{paid:0,due:0,diff:0}; b.paid+=x.paid||0; b.due+=x.due||0; b.diff+=x.diff||0; t+=x.diff||0; if(!byRow){ if(x.diff>0) plus+=x.diff; else minus+=x.diff||0; } });
+    R.byYear[y]=(R.byYear[y]||0)+t; net+=t; if(byRow){ if(t>0) plus+=t; else minus+=t; } });
+  R.plus=plus; R.minus=minus; R.net=net; }
+function rowMode(R){ var a=0,b=0; R.rows.forEach(function(r){ var t=0; r.items.forEach(function(x){ if(x.diff>0) a+=x.diff; t+=x.diff||0; }); if(t>0) b+=t; }); return Math.abs(b-R.plus)<1&&Math.abs(a-R.plus)>=1; }
+function fixOT(c,R){ var p=c.pay; R.otFix=0; if(p.kind==="G") return R; var byRow=rowMode(R);
+  R.rows.forEach(function(r){ var bP=otBase(r.paidH), bT=otBase(r.trueH), y=Math.floor(r.k/100); if(!r.paidH||!r.trueH) return;
+    r.items.forEach(function(x){ if(!/시간외/.test(x.name||"")||typeof x.paid!=="number") return; if(bP===bT&&!x.flag) return;
+      var Bp=payAt(y,bP,"T"), Bt=payAt(y,bT,"T"); if(!Bp||!Bt) return;
+      var d=bP===bT?x.paid:Math.floor(x.paid*Bt/Bp/10)*10; x.due=d; x.diff=d-x.paid; x.flag=false; x.note=bP===bT?"":"시간외 단가 기준호봉 "+bP+"→"+bT+"호봉"; R.otFix++; });
+    if(r.flag&&!r.items.some(function(x){ return x.flag; })&&!/fail|ambig|manual/.test(r.state||"")) r.flag=false; });
+  if(R.otFix){ R.flagged=R.rows.filter(function(r){ return r.flag; }).length; retotal(R,byRow); }
+  return R; }
 function cTitle(c){ return (c.name||"이름 없음")+(c.base?(+c.ch>0?" · 현 "+c.ch+"호봉":""):c.q?" · "+c.q.replace(/\s*등\(.*\)$/,""):""); }
 
 var CSS=[
@@ -6047,7 +6065,7 @@ function build(root){
   ST.pay=function(pn,c){ var p=c.pay;
     if(!Object.keys(p.files).length||!p.tl.length){ pn.appendChild(el("p","hb-say","정정 단계에서 급여 파일을 올리고 정당 호봉을 정하면 여기서 달마다 차액이 나와요.")); return; }
     var R; try{ R=E.compute(Object.assign(pargs(c),{timeline:p.tl})); }catch(e){ pn.appendChild(el("div","tkmsg on bad","계산하지 못했어요: "+(e.message||e))); return; }
-    R=adjYears(c,R,pargs(c).files); c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
+    R=fixOT(c,R); R=adjYears(c,R,pargs(c).files); c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
     var SY=(pargs(c).synth||{}); if(SY.years&&SY.years.length){ R.rows.forEach(function(r){ if(SY.years.indexOf(Math.floor(r.k/100))>=0) r.notes=(r.notes||[]).concat("파일 없음 · 봉급표로 계산"); });
       pn.appendChild(el("div","hb-note",SY.years[0]+(SY.years.length>1?"~"+SY.years[SY.years.length-1]:"")+"년은 급여 파일 대신 해마다의 봉급표로 본봉·정근수당(1·7월, 근무연수 기산일 "+(SY.base?kd(SY.base):"없음")+" 기준 지급률)·명절휴가비(설·추석 달, 60%)를 계산했어요. 기지급 호봉은 정기승급으로 채운 값이에요. 연가보상비·시간외근무수당은 일수·시간을 몰라 그 해 파일을 올려야 더해져요."));
       if(SY.noRate) pn.appendChild(el("div","hb-note","근무연수 기산일을 몰라 파일 없는 해의 정근수당은 뺐어요. 정정 단계 '근무연수도 같이 바뀐 경우'에 정정 전 근무연수 기산일을 넣어 주세요.")); }

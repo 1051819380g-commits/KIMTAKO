@@ -5630,6 +5630,9 @@ function build(root){
   loadCases();
   var view={v:"list"}, C=null;
   root.textContent=""; var app=el("div","cv hbv"); root.appendChild(app);
+  /* 날짜·월 칸: 연도를 한 글자씩 칠 때도 change가 나서 바로 다시 그리면 칸이 사라진다 → 값만 저장하고 칸을 떠날 때 다시 그림 */
+  function later(i,fn,redraw){ var p=false; i.addEventListener("change",function(){ fn(); if(!redraw) return; var r=i.getRootNode&&i.getRootNode(); if(document.activeElement===i||(r&&r.activeElement===i)) p=true; else draw(); });
+    i.addEventListener("blur",function(){ if(p){ p=false; draw(); } }); i.addEventListener("keydown",function(e){ if(e.key==="Enter") i.blur(); }); }
   function btn(t,cls,fn){ var x=el("button",cls||"btn",t); x.type="button"; if(fn) x.onclick=fn; return x; }
   function msg(box,t,kind){ box.textContent=t||""; box.className="tkmsg"+(t?" on "+(kind||"ok"):""); }
   function save(){ if(C){ C.at=today(); } if(!lsSet("hb.cases",CASES)) toast("브라우저 저장 공간이 부족해요. 끝난 사람은 목록에서 지워 주세요."); }
@@ -5646,7 +5649,8 @@ function build(root){
     if(o.sel){ i=el("select"); o.sel.forEach(function(v){ var op=el("option",null,Array.isArray(v)?v[1]:v); op.value=Array.isArray(v)?v[0]:v; i.appendChild(op); }); }
     else { i=el("input"); i.type=o.type||"text"; if(o.ph) i.placeholder=o.ph; if(o.min!=null) i.min=o.min; if(o.max!=null) i.max=o.max; }
     i.value=val==null?"":val; f.appendChild(i); if(o.hint) f.appendChild(el("small",null,o.hint)); g.appendChild(f);
-    i.addEventListener(o.sel||/^(date|month)$/.test(o.type||"")?"change":"input",function(){ on(i.value.trim()); save(); if(o.redraw) draw(); });
+    if(/^(date|month)$/.test(o.type||"")) later(i,function(){ on(i.value.trim()); save(); },o.redraw);
+    else i.addEventListener(o.sel?"change":"input",function(){ on(i.value.trim()); save(); if(o.redraw) draw(); });
     return i; }
 
   /* ================= 장부 ================= */
@@ -5741,13 +5745,14 @@ function build(root){
     var mp=el("div","cv-chips"); pn.appendChild(mp); [["","처음부터 획정"],["1","현 호봉에서 이어서 (정정·재획정)"]].forEach(function(m){ var b=btn(m[1],"pill",function(){ c.base=m[0]; if(c.base&&!c.ch&&c.dec&&c.dec.h){ c.ch=String(c.dec.h); c.crm=c.dec.rm!=null?String(c.dec.rm):""; c.crd=c.dec.rd!=null?String(c.dec.rd):""; } c.pay.tlEdited=false; save(); draw(); }); b.setAttribute("aria-pressed",(c.base||"")===m[0]?"true":"false"); mp.appendChild(b); });
     var g=grid(pn);
     if(c.base){
-      pn.insertBefore(el("p","hb-say","지금 받는 호봉과 그 호봉을 받은 날을 넣으면 호봉 확정일 현재 잔여 기간이 계산돼요. 그다음 새로 인정할 경력만 더해요. 자격·학력과 예전 경력은 넣지 않아도 돼요. 더할 경력이 없으면 비워 두고 정정 단계로 넘어가요."),mp);
+      pn.insertBefore(el("p","hb-say","지금 받는 호봉, 그 호봉을 받은 날, 새 호봉 적용일을 넣으면 적용일 현재 잔여 기간이 계산돼요. 그다음 새로 인정할 경력만 더해요. 자격·학력과 예전 경력은 넣지 않아도 돼요. 더할 경력이 없으면 비워 두고 정정 단계로 넘어가요."),mp);
       fld(g,"현 호봉",c.ch,function(v){ c.ch=v; c.pay.tlEdited=false; },{type:"number",min:1,max:40,hint:c.dec&&c.dec.h?"직전 호봉획정표: "+c.dec.h+"호봉":"",redraw:true});
-      fld(g,"현 호봉 받은 날",c.cfrom,function(v){ c.cfrom=v; c.pay.tlEdited=false; },{type:"date",hint:"마지막 승급일(또는 획정일) · 그날 잔여가 0이었을 때",redraw:true});
-      fld(g,"호봉 확정일",c.asof,function(v){ c.asof=v; c.pay.tlEdited=false; },{type:"date",hint:"바뀐 호봉을 적용할 날",redraw:true});
+      fld(g,"현 호봉 받은 날",c.cfrom,function(v){ c.cfrom=v; c.pay.tlEdited=false; },{type:"date",hint:"지금 호봉으로 마지막 승급(획정)한 날 · 그날 잔여 0",redraw:true});
+      fld(g,"새 호봉 적용일",c.asof,function(v){ c.asof=v; c.pay.tlEdited=false; },{type:"date",hint:"재획정: 신청한 달의 다음 달 1일(복직이면 복직일) · 정정: 잘못된 발령일",redraw:true});
       var br=baseRem(c);
+      if(br&&hbD(c.asof)<hbD(c.cfrom)) pn.appendChild(el("div","hb-note","새 호봉 적용일이 현 호봉 받은 날보다 앞이에요. 두 날짜를 확인해 주세요."));
       if(br){ var ro=function(l,v,h){ var x=fld(g,l,String(v),function(){},{hint:h}); x.readOnly=true; x.style.background="var(--surface-2,#f4f5f7)"; };
-        ro("잔여 개월",br.m,"받은 날 ~ 확정일 전날로 계산"); ro("잔여 일",br.d,"");
+        ro("잔여 개월",br.m,"받은 날 ~ 적용일 전날로 계산"); ro("잔여 일",br.d,"");
         if(br.m>=12) pn.appendChild(el("div","hb-note","현 호봉을 받은 뒤 1년이 넘었어요("+br.m+"개월 "+br.d+"일). 그사이 정기승급이 있었다면 현 호봉과 받은 날을 마지막 승급 기준으로 고쳐 주세요. 승급이 빠졌던 것이면 그대로 두면 빠진 승급까지 셈해요.")); }
       else { fld(g,"잔여 개월",c.crm,function(v){ c.crm=v; c.pay.tlEdited=false; },{type:"number",min:0,max:11,hint:"받은 날을 넣으면 자동",redraw:true});
         fld(g,"잔여 일",c.crd,function(v){ c.crd=v; c.pay.tlEdited=false; },{type:"number",min:0,max:29,redraw:true}); }
@@ -5763,7 +5768,7 @@ function build(root){
     var opts=[["","경력 종류 고르기"]], groups={}; (RATES.목록||[]).forEach(function(x,i){ (groups[x.g]=groups[x.g]||[]).push([i,x]); });
     c.rows.forEach(function(row,i){ var box=el("div","hb-row"+(row.x?" off":"")), a=el("div","hb-r1"); box.appendChild(a);
       a.appendChild(el("span","n",String(i+1)));
-      function inp(k,ph,type){ var x=el("input"); if(type) x.type=type; x.placeholder=ph; x.value=row[k]||""; x.addEventListener(type?"change":"input",function(){ row[k]=x.value.trim(); save(); if(type) draw(); }); a.appendChild(x); return x; }
+      function inp(k,ph,type){ var x=el("input"); if(type) x.type=type; x.placeholder=ph; x.value=row[k]||""; if(type) later(x,function(){ row[k]=x.value.trim(); save(); },true); else x.addEventListener("input",function(){ row[k]=x.value.trim(); save(); }); a.appendChild(x); return x; }
       inp("org","근무기관"); inp("job","직종·내용"); inp("s","시작","date"); inp("e","종료","date");
       a.appendChild(btn("×","x",function(){ c.rows.splice(i,1); save(); draw(); }));
       var b2=el("div","hb-r2"); box.appendChild(b2); b2.appendChild(el("span","n"));
@@ -5857,7 +5862,7 @@ function build(root){
     if(!p.tlEdited) p.tl=buildTl(c);
     sub(pn,"정당 호봉 줄",p.tlEdited?"직접 고침":"자동");
     var tw2=el("div","hb-tw"), t2=el("table","hb-t"); tw2.appendChild(t2); pn.appendChild(tw2); t2.innerHTML="<thead><tr><th>적용 시작 월</th><th>정당 호봉</th><th>비고</th><th></th></tr></thead>"; var b2=el("tbody"); t2.appendChild(b2);
-    p.tl.forEach(function(x,i){ var tr=el("tr"), m=el("input"); m.type="month"; m.value=kToMonth(x.from); m.onchange=function(){ var k=ymK(m.value); if(k){ x.from=k; x.note="직접 수정"; p.tl.sort(function(a,b){ return a.from-b.from; }); p.tlEdited=true; save(); draw(); } };
+    p.tl.forEach(function(x,i){ var tr=el("tr"), m=el("input"); m.type="month"; m.value=kToMonth(x.from); later(m,function(){ var k=ymK(m.value); if(k&&k>=190001){ x.from=k; x.note="직접 수정"; p.tl.sort(function(a,b){ return a.from-b.from; }); p.tlEdited=true; save(); } },true);
       var hh=el("input"); hh.type="number"; hh.min=1; hh.max=40; hh.value=x.h; hh.onchange=function(){ x.h=+hh.value; x.note="직접 수정"; p.tlEdited=true; save(); draw(); };
       var td1=el("td"); td1.appendChild(m); var td2=el("td"); td2.appendChild(hh); tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(el("td",null,x.note||""));
       var td3=el("td"), xb=btn("×",null,function(){ p.tl.splice(i,1); p.tlEdited=true; save(); draw(); }); xb.style.cssText="border:0;background:none;color:var(--muted);cursor:pointer;font-size:16px"; td3.appendChild(xb); tr.appendChild(td3); b2.appendChild(tr); });

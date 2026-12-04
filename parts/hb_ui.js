@@ -169,6 +169,29 @@ function salFromRows(name,rows,yHint){ var txt=name+" "+rows.map(function(r){ re
   if(wide) throw new Error(name+": 일반직 봉급표로 보이는데 '1급~9급' 머리줄을 찾지 못했어요. 표를 복사해 붙여 넣어 주세요.");
   for(var i=0;i<40;i++) if(!T[i]) throw new Error(name+": 교원 봉급표 "+(i+1)+"호봉 금액을 찾지 못했어요(40호봉까지 있어야 해요).");
   return {y:y,k:"T",d:{T:T}}; }
+/* 나이스 '연도별 급여 총 지급현황' → 엔진의 parseNice 결과와 같은 모양 {year,name,job,status,grade,hobong,items:{항목:{월:금액}}}.
+   '항목명' 머리줄의 'YYYY년 MM월' 칸에서 달을 읽고, 위에서부터 더해 '수당합계'와 달마다 맞는 데까지만 지급 항목으로 본다(그 아래는 공제).
+   수당합계가 0인 달(아직 안 준 달)은 뺀다 */
+function yearlyNice(rows){ var cell=function(v){ return v==null?"":String(v).replace(/\s+/g," ").trim(); }, num=function(v){ if(typeof v==="number") return v; var t=cell(v).replace(/,/g,""); return /^-?\d+(\.\d+)?(e\d+)?$/i.test(t)?+t:NaN; };
+  var year=0, name="", job="", status="", grade=null, cols=null, ni=-1, list=[], sum=null;
+  rows.forEach(function(r){ r=r||[]; var cs=r.map(cell);
+    var hi=cs.indexOf("항목명"); if(hi>=0){ var mp={}; cs.forEach(function(t,i){ var m=/^(20\d\d)\s*년\s*(\d{1,2})\s*월$/.exec(t); if(m){ mp[i]=+m[2]; year=year||+m[1]; } }); if(Object.keys(mp).length){ cols=mp; ni=hi; } return; }
+    cs.forEach(function(t,i){ var m=/^(20\d\d)\s*년도\s+(\S+)/.exec(t); if(m&&!name){ name=m[2]; year=year||+m[1]; }
+      if(/^(재직|휴직|퇴직|정직|직위해제)$/.test(t)) status=status||t;
+      if(/^(급여직종구분|직위|직급)$/.test(t)){ for(var j=i+1;j<cs.length;j++) if(cs[j]){ if(t==="직급"||t==="직위"){ var g=/([1-9])\s*급/.exec(cs[j]); if(g&&grade==null) grade=+g[1]; } if(t==="급여직종구분"||!job) job=cs[j]; break; } } });
+    if(!cols) return;
+    var lab=cs.slice(0,ni).join(" ")+" "+cs[ni];
+    if(/수당\s*합계/.test(lab)){ sum={}; Object.keys(cols).forEach(function(i){ var v=num(r[i]); if(!isNaN(v)) sum[cols[i]]=v; }); return; }
+    var nm=cs[ni]; if(!nm||/합계|지급액/.test(lab)) return;
+    var v={}; Object.keys(cols).forEach(function(i){ var a=num(r[i]); if(!isNaN(a)) v[cols[i]]=a; }); list.push([nm,v]); });
+  if(!year||!cols||!list.length) throw new Error("'항목명'과 'YYYY년 MM월' 머리줄이 있는 나이스 급여 지급현황인지 확인해 주세요.");
+  if(!sum) throw new Error("'수당합계' 줄을 찾지 못해 지급 항목과 공제 항목을 가를 수 없어요.");
+  var ms=Object.keys(sum).map(Number).filter(function(m){ return sum[m]!==0; }), k=-1, acc={};
+  for(var i=0;i<list.length;i++){ ms.forEach(function(m){ acc[m]=(acc[m]||0)+(list[i][1][m]||0); }); if(ms.every(function(m){ return Math.abs(acc[m]-sum[m])<1; })) k=i; }
+  if(k<0) throw new Error("지급 항목을 더한 값이 '수당합계'와 맞지 않아요. 파일을 다시 내려받아 주세요.");
+  var items={}; list.slice(0,k+1).forEach(function(p){ var o=items[p[0]]=items[p[0]]||{}; ms.forEach(function(m){ if(p[1][m]!=null) o[m]=(o[m]||0)+p[1][m]; }); });
+  if(!items["본봉"]) throw new Error("'본봉' 항목이 없어요.");
+  return {year:year,name:name,job:job,status:status,grade:grade,hobong:null,items:items,form:"연도별 급여 총 지급현황"}; }
 function cTitle(c){ return (c.name||"이름 없음")+(c.base?(+c.ch>0?" · 현 "+c.ch+"호봉":""):c.q?" · "+c.q.replace(/\s*등\(.*\)$/,""):""); }
 
 var CSS=[
@@ -430,7 +453,8 @@ function build(root){
     return tl; }
   function runs(paid){ var o=[]; paid.forEach(function(x){ var l=o[o.length-1]; if(l&&l.h===x.h&&l.state===x.state) l.to=x.k; else o.push({from:x.k,to:x.k,h:x.h,state:x.state}); }); return o; }
   function readNice(c,fs,box,done){ needXLSX().then(function(){ return fs.reduce(function(p,f){ return p.then(function(){ return f.arrayBuffer().then(function(b){ var wb=XLSX.read(b,{type:"array"}), sh=wb.Sheets[wb.SheetNames[0]];
-        var x=E.parseNice(XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null})); x.file=f.name; c.pay.files[x.year]=x; }).catch(function(e){ box.push(f.name+": "+(e.message||e)); }); }); },Promise.resolve()); })
+        var rw=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null}), x; try{ x=E.parseNice(rw); }catch(e0){ try{ x=yearlyNice(rw); }catch(e1){ throw /항목명|수당합계|본봉/.test(rw.map(function(r){ return (r||[]).join(" "); }).join(" "))?e1:e0; } }
+        x.file=f.name+(x.form?" · "+x.form:""); c.pay.files[x.year]=x; }).catch(function(e){ box.push(f.name+": "+(e.message||e)); }); }); },Promise.resolve()); })
       .catch(function(e){ box.push(e.message); }).then(function(){ var ys=Object.keys(c.pay.files), last=ys.length?c.pay.files[ys.sort().pop()]:null;
         if(last){ if(!c.name&&last.name) c.name=last.name; if(last.grade&&c.pay.kind==="T"&&!/교/.test(last.job||"")){ c.pay.kind="G"; c.pay.grade=String(last.grade); } }
         c.pay.tlEdited=false; save(); done(); }); }
@@ -438,7 +462,7 @@ function build(root){
   ST.fix=function(pn,c){ var p=c.pay, r=calc(c);
     pn.appendChild(el("p","hb-say","호봉이 정정돼 이미 준 급여를 다시 맞출 때만 해요. 나이스 › 본봉/수당 월별내역 엑셀을 소급 기간 연도마다 올리고, 정당 호봉을 정하면 다음 단계에서 달마다 차액을 계산해요."));
     if(!p.start&&c.asof) p.start=c.asof; if(p.mode==="A"&&!p.h&&r&&r.유효){ p.h=String(r.호봉); p.rm=String(r.잔여.m); p.rd=String(r.잔여.d); }
-    var dr=el("div","hb-drop"), fi=el("input"); fi.type="file"; fi.multiple=true; fi.accept=".xlsx,.xls"; fi.hidden=true; dr.appendChild(el("b",null,"나이스 급여 파일 올리기")); dr.appendChild(el("small",null,"본봉/수당 월별내역 엑셀 · 연도마다 한 개씩, 여러 개를 한 번에")); pn.appendChild(dr); pn.appendChild(fi);
+    var dr=el("div","hb-drop"), fi=el("input"); fi.type="file"; fi.multiple=true; fi.accept=".xlsx,.xls"; fi.hidden=true; dr.appendChild(el("b",null,"나이스 급여 파일 올리기")); dr.appendChild(el("small",null,"본봉/수당 월별내역 또는 연도별 급여 총 지급현황 엑셀 · 연도마다 한 개씩, 여러 개를 한 번에")); pn.appendChild(dr); pn.appendChild(fi);
     var em=el("div","hb-read"); pn.appendChild(em);
     function go2(fs){ if(!fs.length) return; em.textContent="읽는 중…"; var errs=[]; readNice(c,fs,errs,function(){ draw(); if(errs.length) setTimeout(function(){ var m=app.querySelector(".hb-read"); if(m) m.textContent=errs.join(" / "); },0); }); }
     dr.onclick=function(){ fi.click(); }; fi.onchange=function(){ go2([].slice.call(fi.files)); fi.value=""; };

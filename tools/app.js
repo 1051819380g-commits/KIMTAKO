@@ -5937,7 +5937,12 @@ function build(root){
   /* 4. 정정 */
   ST.fix=function(pn,c){ var p=c.pay, r=calc(c);
     pn.appendChild(el("p","hb-say","호봉이 정정돼 이미 준 급여를 다시 맞출 때만 해요. 나이스 › 본봉/수당 월별내역 엑셀을 소급 기간 연도마다 올리고, 정당 호봉을 정하면 다음 단계에서 달마다 차액을 계산해요."));
-    if(!p.start&&c.asof) p.start=c.asof; if(!p.modeSet&&Object.keys(p.files).length&&!p.h) p.mode="B"; if(p.mode==="A"&&!p.h&&r&&r.유효&&p.start===c.asof){ p.h=String(r.호봉); p.rm=String(r.잔여.m); p.rd=String(r.잔여.d); }
+    if(!p.start&&c.asof) p.start=c.asof; var nf=Object.keys(p.files).length; if(!p.modeSet&&nf) p.mode="B";
+    /* 호봉획정표 기준: 급여 파일이 있으면 소급 적용일 달의 기지급 호봉(급여에서 거꾸로 센 값)으로 미리 채움 */
+    var p0=null, pM=0, pRm=0; if(nf&&p.start){ var sk0=ymK(p.start), pa=pargs(c,true), pl=E.paidTimelineOnly(Object.assign({},pa,{startK:sk0})); pl.some(function(x){ if(x.k>=sk0&&x.h){ p0=x; return true; } return false; });
+      pM=fillPaid(E.paidTimelineOnly(Object.assign({},pa,{startK:0}))).M; if(p0&&pM){ var ly=Math.floor(sk0/100)-(sk0%100>=pM?0:1); pRm=(Math.floor(sk0/100)-ly)*12+(sk0%100-pM); } }
+    if(p.mode==="A"&&p0&&!p.modeHand&&(p.h!==String(p0.h)||p.rm!==String(pRm))){ p.h=String(p0.h); p.rm=String(pRm); p.rd="0"; p.hAuto=1; p.tlEdited=false; }
+    if(p.mode==="A"&&!p.h&&r&&r.유효&&p.start===c.asof){ p.h=String(r.호봉); p.rm=String(r.잔여.m); p.rd=String(r.잔여.d); }
     var dr=el("div","hb-drop"), fi=el("input"); fi.type="file"; fi.multiple=true; fi.accept=".xlsx,.xls"; fi.hidden=true; dr.appendChild(el("b",null,"나이스 급여 파일 올리기")); dr.appendChild(el("small",null,"본봉/수당 월별내역 또는 연도별 급여 총 지급현황 엑셀 · 연도마다 한 개씩, 여러 개를 한 번에")); pn.appendChild(dr); pn.appendChild(fi);
     var em=el("div","hb-read"); pn.appendChild(em);
     function go2(fs){ if(!fs.length) return; em.textContent="읽는 중…"; var errs=[]; readNice(c,fs,errs,function(){ draw(); if(errs.length) setTimeout(function(){ var m=app.querySelector(".hb-read"); if(m) m.textContent=errs.join(" / "); },0); }); }
@@ -5964,7 +5969,7 @@ function build(root){
     sub(pn,"정당 호봉");
     var mp=el("div","cv-chips"); pn.appendChild(mp); [["B","기지급에서 기간 더하기"],["A","호봉획정표 기준"]].forEach(function(m){ var b=btn(m[1],"pill",function(){ p.mode=m[0]; p.modeSet=1; p.tlEdited=false; save(); draw(); }); b.setAttribute("aria-pressed",p.mode===m[0]?"true":"false"); mp.appendChild(b); });
     var g2=grid(pn);
-    if(p.mode==="A"){ fld(g2,"정정 후 호봉",p.h,function(v){ p.h=v; p.tlEdited=false; },{type:"number",min:1,max:p.kind==="G"?32:50,hint:r&&r.유효?"호봉 단계 계산: "+r.호봉+"호봉":"",redraw:true}); fld(g2,"잔여 개월",p.rm,function(v){ p.rm=v; p.tlEdited=false; },{type:"number",min:0,max:11,redraw:true}); fld(g2,"잔여 일",p.rd,function(v){ p.rd=v; p.tlEdited=false; },{type:"number",min:0,max:29,redraw:true});
+    if(p.mode==="A"){ fld(g2,"정정 후 호봉",p.h,function(v){ p.h=v; p.hAuto=0; p.modeHand=1; p.tlEdited=false; },{type:"number",min:1,max:p.kind==="G"?32:50,hint:p0?E.ymStr(p0.k)+" 급여대장 기준 "+hbName(p0.h,p.kind)+(pM?" · 잔여는 마지막 승급("+pM+"월)부터 "+pRm+"개월 — 더 인정할 기간만큼 잔여를 늘려요":""):r&&r.유효?"호봉 단계 계산: "+r.호봉+"호봉":"",redraw:true}); fld(g2,"잔여 개월",p.rm,function(v){ p.rm=v; p.tlEdited=false; },{type:"number",min:0,max:11,redraw:true}); fld(g2,"잔여 일",p.rd,function(v){ p.rd=v; p.tlEdited=false; },{type:"number",min:0,max:29,redraw:true});
       var al=el("label","tkf wide"), ac=el("input"); ac.type="checkbox"; ac.checked=p.auto; ac.onchange=function(){ p.auto=ac.checked; p.tlEdited=false; save(); draw(); }; var row=el("span"); row.style.cssText="display:flex;gap:8px;align-items:center;font-size:14px"; row.appendChild(ac); row.appendChild(document.createTextNode("정기승급 반영(12개월마다 1호봉)")); al.appendChild(row); g2.appendChild(al); }
     else { g2.parentNode.insertBefore(el("p","hb-say","지금까지 받은 호봉 기록에서 출발해 소급 적용일부터 더 인정할 기간만 넣어요. 그 뒤 승급은 기록대로 따라가고, 휴직 등 예외만 아래 줄에서 고치면 돼요."),g2);
       fld(g2,"더 인정할 기간(개월)",p.more!=null&&p.more!==""?p.more:(p.shift?String(-(+p.shift)):""),function(v){ p.more=v; p.tlEdited=false; },{type:"number",hint:"6개월 더 인정이면 6, 줄면 −6 · 12개월이 넘으면 호봉이 올라가요",redraw:true});

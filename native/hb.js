@@ -203,8 +203,9 @@ function yearlyNice(rows){ var cell=function(v){ return v==null?"":String(v).rep
   return {year:year,name:name,job:job,status:status,grade:grade,hobong:null,items:items,form:"연도별 급여 총 지급현황"}; }
 /* ---------- 근속가봉: 교원 40호봉을 넘으면 승급기간마다 봉급에 더함(공무원보수규정 제30조의2, 10회까지) ----------
    41~50호봉 = 40호봉 + 근속가봉 1~10회로 봉급표 뒤에 이어 붙여 엔진이 그대로 셈하게 한다.
-   1회 금액: 법제처 현행본으로 확인한 해만 넣고(2026년 81,000원), 다른 해는 급여 파일에서 한 단계 오른 차이로 찾거나 직접 넣는다 */
-var GB0={2026:81000};
+   1회 금액(교원, 별표 11): 법제처 「공무원보수규정」 개정 연혁의 해마다 개정문(제30조의2제2항 중 "○"을 "○"으로)에서 옮김.
+   2018~2021·2023년 개정 때 2급(2023년 4급) 상당 이상 직위 보직자만 전년 금액을 쓴 경과조치가 있었음 — 일반 교사와 무관. 2010년 표가 없는 해는 2008. 1. 9. 개정 금액 */
+var GB0={2010:50100,2011:53400,2012:55600,2013:57400,2014:58500,2015:61100,2016:63200,2017:65500,2018:67400,2019:68800,2020:71000,2021:71700,2022:72900,2023:74100,2024:76000,2025:78300,2026:81000};
 function gbUser(){ return lsGet("hb.gb",{})||{}; }
 function gbOf(y){ var u=gbUser(); return +u[y]||GB0[y]||0; }
 function gbApply(){ Object.keys(E.PAY||{}).forEach(function(y){ var P=E.PAY[y], g=gbOf(y); if(!P||!P.T||!P.T[39]) return; var T=P.T.slice(0,40); if(g) for(var n=1;n<=10;n++) T[39+n]=T[39]+n*g; var o={}; o[y]={T:T}; E.loadPay(o,E.PAY_SRC&&E.PAY_SRC[y]||"내장"); }); }
@@ -560,9 +561,10 @@ function build(root){
     bar.appendChild(btn("+ 줄","hb-add",function(){ var l=p.tl[p.tl.length-1]; p.tl.push({from:l?E.addMonths(l.from,12):ymK(p.start)||ymK(today()),h:l?l.h+1:+p.h||1,note:"직접 추가"}); p.tlEdited=true; save(); draw(); }));
     if(p.tlEdited) bar.appendChild(btn("자동으로 다시 채우기","btn ghost",function(){ p.tlEdited=false; save(); draw(); }));
     pn.appendChild(el("p","cv-law","휴직 등으로 승급이 늦춰진 기간이 있으면 적용 시작 월을 고쳐 주세요. 잔여기간을 채우는 달의 다음 달 1일부터 승급해요."+(p.kind==="G"?"":" 교원 41~50호봉은 40호봉 + 근속가봉 1~10회예요(예: 근속가봉 3회 = 43).")));
-    c.__real=pargs(c,true); var need=gbNeed(c), ny=Object.keys(need); delete c.__real;
+    c.__real=pargs(c,true); var need=gbNeed(c), ny0=Object.keys(need), ny=ny0.filter(function(y){ return !GB0[y]||gbUser()[y]; }); delete c.__real;
+    if(ny0.length&&!ny.length) pn.appendChild(el("p","cv-law","40호봉을 넘는 달은 근속가봉(공무원보수규정 제30조의2)을 더해 '40호봉+근속가봉 ○회'로 셈해요. 1회 금액은 해마다의 개정 금액("+ny0.map(function(y){ return y+"년 "+GB0[y].toLocaleString()+"원"; }).join(", ")+")을 써요."));
     if(ny.length){ sub(pn,"근속가봉","40호봉을 넘은 몫"); pn.appendChild(el("p","hb-say","본봉이 40호봉 금액보다 많은 해가 있어요. 40호봉을 넘으면 승급기간마다 근속가봉이 더해져요(공무원보수규정 제30조의2, 10회까지). 41~50호봉을 '40호봉 + 근속가봉 1~10회'로 셈해요."));
-      var gg=grid(pn); ny.forEach(function(y){ var u=gbUser()[y], d=need[y], h=GB0[y]?"현행 규정 "+GB0[y].toLocaleString()+"원":d.est?"파일 없는 해 — 그해 규정 금액을 넣어 주세요":d.guess>0?"급여 파일에서 찾음: "+d.guess.toLocaleString()+"원":d.guess<0?"추정 "+(-d.guess).toLocaleString()+"원 — 그해 규정 금액을 확인해 넣어 주세요":"그해 금액을 넣어 주세요";
+      var gg=grid(pn); ny.forEach(function(y){ var u=gbUser()[y], d=need[y], h=GB0[y]?"「공무원보수규정」 제30조의2 그해 금액 "+GB0[y].toLocaleString()+"원":d.est?"파일 없는 해 — 그해 규정 금액을 넣어 주세요":d.guess>0?"급여 파일에서 찾음: "+d.guess.toLocaleString()+"원":d.guess<0?"추정 "+(-d.guess).toLocaleString()+"원 — 그해 규정 금액을 확인해 넣어 주세요":"그해 금액을 넣어 주세요";
         if(!u&&!GB0[y]&&d.guess>0){ var o=gbUser(); o[y]=d.guess; lsSet("hb.gb",o); u=d.guess; }
         fld(gg,y+"년 근속가봉 1회",u||GB0[y]||"",function(v){ var o=gbUser(); if(+v>0) o[y]=+v; else delete o[y]; lsSet("hb.gb",o); p.tlEdited=false; },{type:"number",min:0,hint:h,redraw:true}); });
       if(ny.some(function(y){ return !gbOf(y); })) pn.appendChild(el("div","hb-note","근속가봉 금액이 비어 있는 해는 기지급 호봉을 거꾸로 셀 수 없어요. 그해 「공무원보수규정」 제30조의2 금액을 넣어 주세요.")); }

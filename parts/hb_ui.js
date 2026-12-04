@@ -87,7 +87,15 @@ function hbBase(n){ for(var i=0;i<HB_KB.length;i++) if(n<HB_KB[i][0]) return HB_
 function hbKr(h,n){ h=+h; if(!(h>0)) return 30; var b=hbBase(n); return h<=12?30:h>=b?100:Math.floor(h/b*1000)/10; }   /* 12시간 이하·불명확 3할, 전일제 10할 */
 function hbKang(w){ return /강사/.test(w.t||""); }
 function hbHas(w){ return hbKang(w)&&+w.h>0; }
-function calc(c){ var r=calc0(c); if(!r||!r.rows) return r;
+/* 현 호봉에서 이어서(정정·재획정): 자격·학력 없이 현 호봉 + 잔여 + 더할 경력 환산.
+   엔진 식(기산+학령가감+가산+환산경력 년)에서 기산 부분만 현 호봉으로 바꿔 끼운다. 잔여는 100% 경력 줄로 넣어 잔여·차기승급일을 엔진 규칙 그대로 받는다 */
+function calcBase(c){ if(!HOBONG||!(+c.ch>0)) return null; var m=+c.crm||0, d=+c.crd||0, ex=[];
+  if(m) ex.push({s:"1900-01-01",e:hbS(Date.UTC(1900,m,1)/864e5-1),r:"100",x:false});
+  if(d) ex.push({s:"1950-01-01",e:"1950-01-"+pad(d),r:"100",x:false});
+  var r=calc({q:Object.keys(HOBONG.기산호봉)[0],edu:Object.keys(HOBONG.학령)[0],add:"0",asof:c.asof,rows:c.rows.concat(ex)}); if(!r||!r.rows) return r;
+  r.rows.splice(c.rows.length,ex.length); var add=0; r.rows.forEach(function(q,i){ if(!(c.rows[i]||{}).x) add+=q.환산단위||0; });
+  r.호봉=+c.ch+r.환산경력.y; r.현={h:+c.ch,m:m,d:d}; r.더한=hbU(add); r.유효=r.호봉>0; return r; }
+function calc(c){ if(c.base) return calcBase(c); var r=calc0(c); if(!r||!r.rows) return r;
   var ok=[], kh=[], changed=false;
   r.rows.forEach(function(q,i){ var w=c.rows[i]||{}, a=hbD(w.s), b=hbD(w.e), rt=w.r===""||w.r==null?NaN:+w.r;
     if(w.x||q.오류||a==null||b==null||b<a) return;
@@ -121,7 +129,7 @@ function calc(c){ var r=calc0(c); if(!r||!r.rows) return r;
   try{ var t=HOBONG.계산({경력:rows,자격:c.q,학력:c.edu,가산연수:+c.add||0,획정일:c.asof,양편넣기:true});
     r.총경력=hbU(raw+r.rows.reduce(function(x,q,i){ return x+(per[i]||(c.rows[i]||{}).x||!q.기간?0:q.기간.y*360+q.기간.m*30+q.기간.d); },0)); r.환산경력=t.환산경력; r.호봉=t.호봉; r.잔여=t.잔여; r.차기승급일=t.차기승급일; r.고침=true; }catch(e){}
   return r; }
-function cTitle(c){ return (c.name||"이름 없음")+(c.q?" · "+c.q.replace(/\s*등\(.*\)$/,""):""); }
+function cTitle(c){ return (c.name||"이름 없음")+(c.base?(+c.ch>0?" · 현 "+c.ch+"호봉":""):c.q?" · "+c.q.replace(/\s*등\(.*\)$/,""):""); }
 
 var CSS=[
 ".hbv .hb-say{font-size:14px;color:var(--ink-2);margin:0 0 10px;line-height:1.6}",
@@ -293,13 +301,22 @@ function build(root){
   };
   /* 2. 경력 */
   ST.car=function(pn,c){
-    pn.appendChild(el("p","hb-say","자격으로 기산호봉, 학력으로 학령을 정하고 경력마다 환산율을 골라요. 환산율은 경력 종류를 고르면 예규 [별표 1] 비율이 들어가요."));
+    var mp=el("div","cv-chips"); pn.appendChild(mp); [["","처음부터 획정"],["1","현 호봉에서 이어서 (정정·재획정)"]].forEach(function(m){ var b=btn(m[1],"pill",function(){ c.base=m[0]; if(c.base&&!c.ch&&c.dec&&c.dec.h){ c.ch=String(c.dec.h); c.crm=c.dec.rm!=null?String(c.dec.rm):""; c.crd=c.dec.rd!=null?String(c.dec.rd):""; } c.pay.tlEdited=false; save(); draw(); }); b.setAttribute("aria-pressed",(c.base||"")===m[0]?"true":"false"); mp.appendChild(b); });
     var g=grid(pn);
+    if(c.base){
+      pn.insertBefore(el("p","hb-say","지금 받는 호봉과 잔여 기간을 넣고, 새로 인정할 경력만 더해요. 자격·학력과 예전 경력은 넣지 않아도 돼요. 더할 경력이 없으면 비워 두고 정정 단계로 넘어가요."),mp);
+      fld(g,"현 호봉",c.ch,function(v){ c.ch=v; c.pay.tlEdited=false; },{type:"number",min:1,max:40,hint:c.dec&&c.dec.h?"직전 호봉획정표: "+c.dec.h+"호봉":"",redraw:true});
+      fld(g,"잔여 개월",c.crm,function(v){ c.crm=v; c.pay.tlEdited=false; },{type:"number",min:0,max:11,redraw:true});
+      fld(g,"잔여 일",c.crd,function(v){ c.crd=v; c.pay.tlEdited=false; },{type:"number",min:0,max:29,redraw:true});
+      fld(g,"호봉 확정일",c.asof,function(v){ c.asof=v; },{type:"date",hint:"바뀐 호봉을 적용할 날 · 잔여는 이 날 기준",redraw:true});
+      sub(pn,"더할 경력",c.rows.length?c.rows.length+"건":"없으면 비워 두세요");
+    } else {
+    pn.insertBefore(el("p","hb-say","자격으로 기산호봉, 학력으로 학령을 정하고 경력마다 환산율을 골라요. 환산율은 경력 종류를 고르면 예규 [별표 1] 비율이 들어가요."),mp);
     fld(g,"자격",c.q,function(v){ c.q=v; },{sel:[["","선택하세요"]].concat(Object.keys(HOBONG.기산호봉).map(function(k){ return [k,k+" · "+HOBONG.기산호봉[k]+"호봉"]; })),redraw:true});
     fld(g,"학력",c.edu,function(v){ c.edu=v; },{sel:[["","선택하세요"]].concat(Object.keys(HOBONG.학령).map(function(k){ return [k,k+" · "+HOBONG.학령[k]+"년"]; })),redraw:true});
     fld(g,"가산연수",c.add,function(v){ c.add=v; },{sel:[["0","없음 (0년)"],["1","사범계 졸업 등 (+1년)"],["2","특수학교 자격·특수학급 담당·사범계 (+2년)"]],redraw:true});
     fld(g,"호봉 확정일",c.asof,function(v){ c.asof=v; },{type:"date",hint:"이 호봉을 처음 적용할 날",redraw:true});
-    sub(pn,"경력",c.rows.length+"건");
+    sub(pn,"경력",c.rows.length+"건"); }
     var rows=el("div","hb-rows"); pn.appendChild(rows); var r=calc(c), rr=r?r.rows:[];
     var opts=[["","경력 종류 고르기"]], groups={}; (RATES.목록||[]).forEach(function(x,i){ (groups[x.g]=groups[x.g]||[]).push([i,x]); });
     c.rows.forEach(function(row,i){ var box=el("div","hb-row"+(row.x?" off":"")), a=el("div","hb-r1"); box.appendChild(a);
@@ -333,13 +350,14 @@ function build(root){
   /* 3. 호봉 */
   ST.hob=function(pn,c){
     var r=calc(c);
-    if(!c.q){ pn.appendChild(el("p","hb-say","경력 단계에서 자격을 먼저 골라 주세요.")); return; }
+    if(c.base?!(+c.ch>0):!c.q){ pn.appendChild(el("p","hb-say",c.base?"경력 단계에서 현 호봉을 먼저 넣어 주세요.":"경력 단계에서 자격을 먼저 골라 주세요.")); return; }
     var box=el("div","cv-calc"); pn.appendChild(box);
     var unset=c.rows.filter(function(x){ return !x.x&&(x.r===""||x.r==null); }).length;
-    tiles(box,[{l:"호봉",v:r&&r.유효?r.호봉+"호봉":"-",c:r&&r.유효?"ok":"warn",s:unset?"환산율 안 정한 경력 "+unset+"건":""},{l:"잔여 기간",v:r?r.잔여.m+"개월 "+r.잔여.d+"일":"-",s:"다음 승급에 이어서 셈"},{l:"다음 승급일",v:r&&r.차기승급일?kd(r.차기승급일):"-",s:c.asof?"":"호봉 확정일을 넣으면 나와요"},{l:"환산 경력",v:r?ymd(r.환산경력):"-",s:r?"실제 경력 "+ymd(r.총경력):""}]);
-    if(r){ var eq=el("div","hb-eq"); eq.innerHTML=""; var t="기산 "+r.기산+"호봉 "+(r.학령가감>=0?"+ ":"− ")+Math.abs(r.학령가감)+" (학령 "+r.학령값+"년, 기준 16년) + 가산 "+r.가산연수+" + 환산경력 "+r.환산경력.y+"년 = ";
+    tiles(box,[{l:"호봉",v:r&&r.유효?r.호봉+"호봉":"-",c:r&&r.유효?"ok":"warn",s:unset?"환산율 안 정한 경력 "+unset+"건":""},{l:"잔여 기간",v:r?r.잔여.m+"개월 "+r.잔여.d+"일":"-",s:"다음 승급에 이어서 셈"},{l:"다음 승급일",v:r&&r.차기승급일?kd(r.차기승급일):"-",s:c.asof?"":"호봉 확정일을 넣으면 나와요"},r&&r.현?{l:"더한 경력 환산",v:ymd(r.더한),s:"현 "+r.현.h+"호봉 잔여 "+r.현.m+"개월 "+r.현.d+"일에 더함"}:{l:"환산 경력",v:r?ymd(r.환산경력):"-",s:r?"실제 경력 "+ymd(r.총경력):""}]);
+    if(r&&r.현){ var eq0=el("div","hb-eq"); eq0.appendChild(document.createTextNode("현 "+r.현.h+"호봉 (잔여 "+r.현.m+"개월 "+r.현.d+"일) + 더한 경력 환산 "+ymd(r.더한)+(r.환산경력.y?" → 합쳐서 "+r.환산경력.y+"년이 차서 ":" → 1년이 안 차서 그대로 "))); eq0.appendChild(el("b",null,r.호봉+"호봉")); eq0.appendChild(el("div",null,"1년이 안 되는 "+r.잔여.m+"개월 "+r.잔여.d+"일은 잔여로 남겨 다음 승급일 계산에 써요.")); pn.appendChild(eq0); }
+    else if(r){ var eq=el("div","hb-eq"); eq.innerHTML=""; var t="기산 "+r.기산+"호봉 "+(r.학령가감>=0?"+ ":"− ")+Math.abs(r.학령가감)+" (학령 "+r.학령값+"년, 기준 16년) + 가산 "+r.가산연수+" + 환산경력 "+r.환산경력.y+"년 = ";
       eq.appendChild(document.createTextNode(t)); eq.appendChild(el("b",null,r.호봉+"호봉")); eq.appendChild(el("div",null,"환산경력 중 1년이 안 되는 "+r.잔여.m+"개월 "+r.잔여.d+"일은 버리지 않고 다음 승급일 계산에 써요.")); pn.appendChild(eq); }
-    if(c.dec&&c.dec.h&&r){ var same=+c.dec.h===r.호봉&&(c.dec.rm==null||+c.dec.rm===r.잔여.m); pn.appendChild(el("div",same?"tkmsg on ok":"hb-note","직전 호봉획정표: "+c.dec.h+"호봉"+(c.dec.rm!=null?" 잔여 "+c.dec.rm+"개월 "+(c.dec.rd||0)+"일":"")+(same?" — 계산과 같아요.":" — 계산과 달라요. 정정이 필요하면 다음 단계에서 급여를 정산해요."))); }
+    if(!c.base&&c.dec&&c.dec.h&&r){ var same=+c.dec.h===r.호봉&&(c.dec.rm==null||+c.dec.rm===r.잔여.m); pn.appendChild(el("div",same?"tkmsg on ok":"hb-note","직전 호봉획정표: "+c.dec.h+"호봉"+(c.dec.rm!=null?" 잔여 "+c.dec.rm+"개월 "+(c.dec.rd||0)+"일":"")+(same?" — 계산과 같아요.":" — 계산과 달라요. 정정이 필요하면 다음 단계에서 급여를 정산해요."))); }
     if(r&&r.rows.length){ sub(pn,"경력 환산 내역"); var tw=el("div","hb-tw"), tb=el("table","hb-t"); tw.appendChild(tb); pn.appendChild(tw);
       tb.innerHTML="<thead><tr><th>#</th><th>근무기관 · 내용</th><th>기간</th><th>경력 기간</th><th class=r>환산율</th><th>환산 기간</th></tr></thead>"; var bd=el("tbody"); tb.appendChild(bd);
       r.rows.forEach(function(q,i){ var row=c.rows[i], tr=el("tr"); [String(i+1),(row.org||"")+(row.job?" · "+row.job:"")+(row.t?"\n"+row.t:""),kd(row.s)+" ~ "+kd(row.e),q.기간?ymd(q.기간):"-",row.x?"제외":(row.r===""?"-":row.r+"%"),row.x?"-":q.환산?ymd(q.환산):q.오류||"-"].forEach(function(v,j){ var td=el("td",j===4?"r":null); var p=v.split("\n"); td.textContent=p[0]; if(p[1]) td.appendChild(el("small",null,p[1])); tr.appendChild(td); }); bd.appendChild(tr); }); }
@@ -348,9 +366,9 @@ function build(root){
   };
   function printDec(c,r){ if(!r) return; var P=document.getElementById("hbPrint"); if(!P){ P=el("div"); P.id="hbPrint"; document.body.appendChild(P); }
     var e=function(s){ return String(s==null?"":s).replace(/[&<>]/g,function(x){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[x]; }); };
-    var h="<h1>호봉 획정 내역</h1><table><tr><th>성명</th><td>"+e(c.name)+"</td><th>호봉 확정일</th><td>"+e(kd(c.asof))+"</td></tr><tr><th>자격</th><td>"+e(c.q)+" (기산 "+r.기산+"호봉)</td><th>학력</th><td>"+e(c.edu)+" (학령 "+r.학령값+"년)</td></tr><tr><th>가산연수</th><td>"+r.가산연수+"년</td><th>환산 경력</th><td>"+e(ymd(r.환산경력))+"</td></tr><tr><th>획정 호봉</th><td><b>"+r.호봉+"호봉</b></td><th>잔여 기간</th><td>"+r.잔여.m+"개월 "+r.잔여.d+"일 (다음 승급 "+e(kd(r.차기승급일))+")</td></tr></table>";
+    var h=r.현?"<h1>호봉 재획정 내역</h1><table><tr><th>성명</th><td>"+e(c.name)+"</td><th>호봉 확정일</th><td>"+e(kd(c.asof))+"</td></tr><tr><th>현 호봉</th><td>"+r.현.h+"호봉 (잔여 "+r.현.m+"개월 "+r.현.d+"일)</td><th>더한 경력 환산</th><td>"+e(ymd(r.더한))+"</td></tr><tr><th>획정 호봉</th><td><b>"+r.호봉+"호봉</b></td><th>잔여 기간</th><td>"+r.잔여.m+"개월 "+r.잔여.d+"일 (다음 승급 "+e(kd(r.차기승급일))+")</td></tr></table>":"<h1>호봉 획정 내역</h1><table><tr><th>성명</th><td>"+e(c.name)+"</td><th>호봉 확정일</th><td>"+e(kd(c.asof))+"</td></tr><tr><th>자격</th><td>"+e(c.q)+" (기산 "+r.기산+"호봉)</td><th>학력</th><td>"+e(c.edu)+" (학령 "+r.학령값+"년)</td></tr><tr><th>가산연수</th><td>"+r.가산연수+"년</td><th>환산 경력</th><td>"+e(ymd(r.환산경력))+"</td></tr><tr><th>획정 호봉</th><td><b>"+r.호봉+"호봉</b></td><th>잔여 기간</th><td>"+r.잔여.m+"개월 "+r.잔여.d+"일 (다음 승급 "+e(kd(r.차기승급일))+")</td></tr></table>";
     h+="<table><tr><th>#</th><th>근무기관</th><th>직종·내용</th><th>기간</th><th>경력</th><th>경력 종류</th><th>환산율</th><th>환산</th></tr>"+r.rows.map(function(q,i){ var w=c.rows[i]; return "<tr><td>"+(i+1)+"</td><td>"+e(w.org)+"</td><td>"+e(w.job)+"</td><td>"+e(kd(w.s))+" ~ "+e(kd(w.e))+"</td><td>"+e(q.기간?ymd(q.기간):"")+"</td><td>"+e(w.t)+"</td><td class=r>"+(w.x?"제외":e(w.r)+"%")+"</td><td>"+e(w.x?"":q.환산?ymd(q.환산):"")+"</td></tr>"; }).join("")+"</table>";
-    h+="<p>계산: 기산 "+r.기산+" + 학령 가감 "+r.학령가감+" + 가산 "+r.가산연수+" + 환산경력 "+r.환산경력.y+"년 = "+r.호봉+"호봉</p><p style='font-size:8.5pt'>근거: 공무원보수규정 별표 22, 교육공무원 호봉획정시 경력환산율표의 적용 등에 관한 예규</p>";
+    h+=(r.현?"<p>계산: 현 "+r.현.h+"호봉 + (잔여 "+r.현.m+"개월 "+r.현.d+"일 + 더한 경력 환산 "+e(ymd(r.더한))+" 중 "+r.환산경력.y+"년) = "+r.호봉+"호봉</p>":"<p>계산: 기산 "+r.기산+" + 학령 가감 "+r.학령가감+" + 가산 "+r.가산연수+" + 환산경력 "+r.환산경력.y+"년 = "+r.호봉+"호봉</p>")+"<p style='font-size:8.5pt'>근거: 공무원보수규정 별표 22, 교육공무원 호봉획정시 경력환산율표의 적용 등에 관한 예규</p>";
     P.innerHTML=h; document.body.classList.add("hb-printing"); var done=function(){ document.body.classList.remove("hb-printing"); P.innerHTML=""; window.removeEventListener("afterprint",done); }; window.addEventListener("afterprint",done); setTimeout(function(){ window.print(); },60); }
 
   /* ---------- 정정·정산 ---------- */

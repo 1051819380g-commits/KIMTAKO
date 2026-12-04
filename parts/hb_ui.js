@@ -253,7 +253,14 @@ function lateRaise(f,kind,grade){ var y=+f.year, b=f.items&&f.items["본봉"]; i
   return Object.assign({},f,{items:it,late:early.map(function(e){ return e.m; }).concat([M])}); }
 /* 설날·추석날 양력 날짜(명절휴가비 지급기준일, 수당규정 제18조의3). 지급은 그 달로 잡는다(실제는 보수지급일 또는 기준일 앞뒤 15일) */
 var HOLI={2010:["02-14","09-22"],2011:["02-03","09-12"],2012:["01-23","09-30"],2013:["02-10","09-19"],2014:["01-31","09-08"],2015:["02-19","09-27"],2016:["02-08","09-15"],2017:["01-28","10-04"],2018:["02-16","09-24"],2019:["02-05","09-13"],2020:["01-25","10-01"],2021:["02-12","09-21"],2022:["02-01","09-10"],2023:["01-22","09-29"],2024:["02-10","09-17"],2025:["01-29","10-06"],2026:["02-17","09-25"]};
-function ysBase(c){ var p=c.pay; if(p.ys0) return p.ys0; var f=Object.keys(p.files||{}).map(function(k){ return p.files[k].first; }).filter(Boolean).sort(); return f[0]||""; }
+function fileFirst(c){ var p=c.pay, f=Object.keys(p.files||{}).map(function(k){ return p.files[k].first; }).filter(Boolean).sort(); return f[0]||""; }
+function ysBase(c){ return c.pay.ys0||fileFirst(c); }
+/* 교원은 근무연수도 호봉과 같은 경력환산율표로 세므로(수당규정 제7조④·보수규정 별표 22), '더 인정할 기간'을 넣으면 근무연수 기산일도 같은 개월만큼 당겨 채운다.
+   사범계 가산연수처럼 호봉에만 들어가는 경력이면 직접 고치면 되고(p.ysHand), 그 뒤로는 자동으로 덮어쓰지 않는다 */
+function ysAuto(c){ var p=c.pay; if(p.ysHand||p.kind==="G") return; var mo=p.mode==="B"?(p.more!=null&&p.more!==""?+p.more:-(+p.shift||0)):0, ff=fileFirst(c);
+  if(mo&&ff){ var d=new Date(+ff.slice(0,4),+ff.slice(5,7)-1-mo,+ff.slice(8,10)), y1=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    if(p.ys0!==ff||p.ys1!==y1){ p.ys0=ff; p.ys1=y1; } p.ysAuto=1; }
+  else if(p.ysAuto){ p.ys0=""; p.ys1=""; p.ysAuto=0; } }
 function synthFiles(c,a){ var p=c.pay, out=[], miss=[], noRate=false; if(p.synth===false) return {files:out,miss:miss,years:[]};
   var FP=fillPaid(E.paidTimelineOnly(a)), by={}, base=ysBase(c), f10=function(v){ return Math.floor(v/10)*10; };
   FP.list.forEach(function(x){ if(!x.est) return; var y=Math.floor(x.k/100), m=x.k%100; if(FP.gap.indexOf(y)<0) return; var v=payAt(y,x.h,p.kind,p.grade); if(v==null){ miss.push(x.k); return; }
@@ -617,18 +624,21 @@ function build(root){
         if(!u&&!GB0[y]&&d.guess>0){ var o=gbUser(); o[y]=d.guess; lsSet("hb.gb",o); u=d.guess; }
         fld(gg,y+"년 근속가봉 1회",u||GB0[y]||"",function(v){ var o=gbUser(); if(+v>0) o[y]=+v; else delete o[y]; lsSet("hb.gb",o); p.tlEdited=false; },{type:"number",min:0,hint:h,redraw:true}); });
       if(ny.some(function(y){ return !gbOf(y); })) pn.appendChild(el("div","hb-note","근속가봉 금액이 비어 있는 해는 기지급 호봉을 거꾸로 셀 수 없어요. 그해 「공무원보수규정」 제30조의2 금액을 넣어 주세요.")); }
-    sub(pn,"근무연수","정근수당·가산금");
+    ysAuto(c); sub(pn,"근무연수","정근수당·가산금");
     var yd=el("details","cv-more"); if(p.ys0||p.ys1) yd.open=true; yd.appendChild(el("summary",null,"근무연수도 같이 바뀐 경우"+(p.ys0&&p.ys1?" · "+kd(p.ys0)+" → "+kd(p.ys1):""))); pn.appendChild(yd);
     yd.appendChild(el("p","hb-say","근무연수는 호봉과 따로, 정근수당 지급률과 정근수당 가산금을 정하는 잣대예요. 군 경력·공무원 경력이 늘거나 줄었거나 휴직기간 산입이 바뀌면 근무연수 기산일도 바뀌어요. 호봉만 바뀌었으면 비워 두세요."));
-    var yg=grid(yd); fld(yg,"정정 전 근무연수 기산일",p.ys0,function(v){ p.ys0=v; },{type:"date",hint:"지금 나이스에 있는 값",redraw:true}); fld(yg,"정정 후 근무연수 기산일",p.ys1,function(v){ p.ys1=v; },{type:"date",hint:"고친 뒤 값",redraw:true});
+    var yg=grid(yd); fld(yg,"정정 전 근무연수 기산일",p.ys0,function(v){ p.ys0=v; p.ysHand=1; p.ysAuto=0; },{type:"date",hint:p.ysAuto?"급여 파일의 최초임용일":"지금 나이스에 있는 값",redraw:true}); fld(yg,"정정 후 근무연수 기산일",p.ys1,function(v){ p.ys1=v; p.ysHand=1; p.ysAuto=0; },{type:"date",hint:p.ysAuto?"더 인정할 기간만큼 앞당김":"고친 뒤 값",redraw:true});
+    if(p.ysAuto) yd.appendChild(el("div","hb-note","더 인정할 기간("+p.more+"개월)만큼 근무연수 기산일도 자동으로 앞당겼어요. 사범계 가산연수처럼 호봉에만 들어가고 근무연수에는 안 들어가는 경력이면 날짜를 고치거나 비워 주세요."));
+    else if(p.kind!=="G"&&p.mode==="B"&&+p.more&&!p.ysHand&&!fileFirst(c)) yd.appendChild(el("div","hb-note","급여 파일에서 최초임용일을 찾지 못해 근무연수 기산일을 자동으로 채우지 못했어요. 직접 넣어 주세요(연도별 급여 총 지급현황 파일에는 최초임용일이 있어요)."));
     var jw=el("div","hb-tw"), jtb=el("table","hb-t"); jw.appendChild(jtb); yd.appendChild(jw);
     jtb.innerHTML="<thead><tr><th>기간</th><th>정근수당 지급률(월봉급액 대비)</th><th>정근수당 가산금(월, 교원)</th></tr></thead>";
     var jb=el("tbody"); jtb.appendChild(jb);
     [["~2023년","1년 미만 0% · 2년 미만 5% · 3년 미만 10% · 4년 미만 15% · 5년 미만 20% · 6년 미만 25% · 7년 미만 30% · 8년 미만 35% · 9년 미만 40% · 10년 미만 45% · 10년 이상 50%","5년 미만 없음 · 5~10년 50,000 · 10~15년 60,000 · 15~20년 80,000 · 20~25년 110,000 · 25년 이상 130,000"],
      ["2024년","~2023년과 같음","5년 미만 30,000 신설(나머지 같음)"],
      ["2025년~","2년 미만 10% · 5년 미만 20% · 6년 미만 25% · 7년 미만 30% · 8년 미만 35% · 9년 미만 40% · 10년 미만 45% · 10년 이상 50%","2024년과 같음"]].forEach(function(q){ var tr=el("tr"); q.forEach(function(v){ tr.appendChild(el("td",null,v)); }); jb.appendChild(tr); });
-    var jbar=el("div","hb-bar"); yd.appendChild(jbar); if(p.ys0||p.ys1) jbar.appendChild(btn("근무연수 비우기","btn ghost",function(){ p.ys0=""; p.ys1=""; save(); draw(); }));
-    yd.appendChild(el("p","cv-law","해마다 그해 「공무원수당 등에 관한 규정」 별표 2를 자동으로 써요(2011. 7. 4.·2024. 1. 5.·2025. 1. 3. 개정 별표 원본 대조). 가산금은 추가 가산금(20~25년 +1만, 25년 이상 +3만)을 더한 값이에요. 근무연수는 매달 1일 현재로 세요(제7조④). 정근수당은 1월·7월, 가산금은 매달 다시 셈해요."));
+    var jbar=el("div","hb-bar"); yd.appendChild(jbar); if(p.ys0||p.ys1) jbar.appendChild(btn("근무연수 비우기","btn ghost",function(){ p.ys0=""; p.ys1=""; p.ysHand=1; p.ysAuto=0; save(); draw(); }));
+    if(p.ysHand&&p.kind!=="G") jbar.appendChild(btn("더 인정할 기간만큼 자동으로","btn ghost",function(){ p.ysHand=0; save(); draw(); }));
+    yd.appendChild(el("p","cv-law","해마다 그해 「공무원수당 등에 관한 규정」 별표 2를 자동으로 써요(2011. 7. 4.·2024. 1. 5.·2025. 1. 3. 개정 별표 원본 대조). 표의 가산금은 추가 가산금(20~25년 +1만, 25년 이상 +3만)을 더한 값이고, 정산에서는 나이스처럼 가산금·추가가산금을 따로 셈해요. 근무연수는 매달 1일 현재로 세요(제7조④). 정근수당은 1월·7월, 가산금은 매달 다시 셈해요."));
     sub(pn,"결과지에 넣을 내용","안 써도 돼요");
     var rg=grid(pn); fld(rg,"소속",p.org,function(v){ p.org=v; },{ph:"○○초등학교"}); fld(rg,"정정 사유",p.why,function(v){ p.why=v; },{wide:true,ph:"예: 군 경력 누락분 추가 인정"});
     var pd=el("details","cv-more"); pd.appendChild(el("summary",null,"봉급표 더하기 (내장: 2010~2026년)")); pn.appendChild(pd); var pg=grid(pd); var py="", pk="T", pt="";
@@ -652,7 +662,7 @@ function build(root){
   ST.pay=function(pn,c){ var p=c.pay;
     if(!Object.keys(p.files).length||!p.tl.length){ pn.appendChild(el("p","hb-say","정정 단계에서 급여 파일을 올리고 정당 호봉을 정하면 여기서 달마다 차액이 나와요.")); return; }
     var R; try{ R=E.compute(Object.assign(pargs(c),{timeline:p.tl})); }catch(e){ pn.appendChild(el("div","tkmsg on bad","계산하지 못했어요: "+(e.message||e))); return; }
-    R=fixOT(c,R); R=adjYears(c,R,pargs(c).files); c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
+    ysAuto(c); R=fixOT(c,R); R=adjYears(c,R,pargs(c).files); c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
     var SY=(pargs(c).synth||{}); if(SY.years&&SY.years.length){ R.rows.forEach(function(r){ if(SY.years.indexOf(Math.floor(r.k/100))>=0) r.notes=(r.notes||[]).concat("파일 없음 · 봉급표로 계산"); });
       pn.appendChild(el("div","hb-note",SY.years[0]+(SY.years.length>1?"~"+SY.years[SY.years.length-1]:"")+"년은 급여 파일 대신 해마다의 봉급표로 본봉·정근수당(1·7월, 근무연수 기산일 "+(SY.base?kd(SY.base):"없음")+" 기준 지급률)·명절휴가비(설·추석 달, 60%)를 계산했어요. 기지급 호봉은 정기승급으로 채운 값이에요. 연가보상비·시간외근무수당은 일수·시간을 몰라 그 해 파일을 올려야 더해져요."));
       if(SY.noRate) pn.appendChild(el("div","hb-note","근무연수 기산일을 몰라 파일 없는 해의 정근수당은 뺐어요. 정정 단계 '근무연수도 같이 바뀐 경우'에 정정 전 근무연수 기산일을 넣어 주세요.")); }

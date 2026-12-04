@@ -271,8 +271,8 @@ function build(root){
   loadCases();
   var view={v:"list"}, C=null;
   root.textContent=""; var app=el("div","cv hbv"); root.appendChild(app);
-  /* 날짜·월 칸: 연도를 한 글자씩 칠 때도 change가 나서 바로 다시 그리면 칸이 사라진다 → 값만 저장하고 칸을 떠날 때 다시 그림 */
-  function later(i,fn,redraw){ var p=false; i.addEventListener("change",function(){ fn(); if(!redraw) return; var r=i.getRootNode&&i.getRootNode(); if(document.activeElement===i||(r&&r.activeElement===i)) p=true; else draw(); });
+  /* 날짜·숫자·글 칸: 한 글자 칠 때마다 다시 그리면 칸이 새로 만들어져 입력이 끊긴다 → 값만 저장하고 칸을 떠나거나 Enter를 누를 때 다시 그림 */
+  function later(i,fn,redraw,ev){ var p=false; i.addEventListener(ev||"change",function(){ fn(); if(!redraw) return; var r=i.getRootNode&&i.getRootNode(); if(document.activeElement===i||(r&&r.activeElement===i)) p=true; else draw(); });
     i.addEventListener("blur",function(){ if(p){ p=false; draw(); } }); i.addEventListener("keydown",function(e){ if(e.key==="Enter") i.blur(); }); }
   function btn(t,cls,fn){ var x=el("button",cls||"btn",t); x.type="button"; if(fn) x.onclick=fn; return x; }
   function msg(box,t,kind){ box.textContent=t||""; box.className="tkmsg"+(t?" on "+(kind||"ok"):""); }
@@ -291,7 +291,8 @@ function build(root){
     else { i=el("input"); i.type=o.type||"text"; if(o.ph) i.placeholder=o.ph; if(o.min!=null) i.min=o.min; if(o.max!=null) i.max=o.max; }
     i.value=val==null?"":val; f.appendChild(i); if(o.hint) f.appendChild(el("small",null,o.hint)); g.appendChild(f);
     if(/^(date|month)$/.test(o.type||"")) later(i,function(){ on(i.value.trim()); save(); },o.redraw);
-    else i.addEventListener(o.sel?"change":"input",function(){ on(i.value.trim()); save(); if(o.redraw) draw(); });
+    else if(o.sel) i.addEventListener("change",function(){ on(i.value.trim()); save(); if(o.redraw) draw(); });
+    else later(i,function(){ on(i.value.trim()); save(); },o.redraw,"input");
     return i; }
 
   /* ================= 장부 ================= */

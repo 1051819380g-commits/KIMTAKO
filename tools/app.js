@@ -5524,7 +5524,9 @@ function hbKang(w){ return /강사/.test(w.t||""); }
 function hbHas(w){ return hbKang(w)&&+w.h>0; }
 /* 현 호봉에서 이어서(정정·재획정): 자격·학력 없이 현 호봉 + 잔여 + 더할 경력 환산.
    엔진 식(기산+학령가감+가산+환산경력 년)에서 기산 부분만 현 호봉으로 바꿔 끼운다. 잔여는 100% 경력 줄로 넣어 잔여·차기승급일을 엔진 규칙 그대로 받는다 */
-function calcBase(c){ if(!HOBONG||!(+c.ch>0)) return null; var m=+c.crm||0, d=+c.crd||0, ex=[];
+/* 현 호봉 받은 날 ~ 호봉 확정일 전날 = 확정일 현재 잔여(30일 단위). 받은 날을 안 넣으면 잔여를 직접 넣은 값 */
+function baseRem(c){ var a=hbD(c.cfrom), b=hbD(c.asof); if(a==null||b==null) return null; if(b<=a) return {m:0,d:0}; var u=hbSpan(a,b-1); return {m:Math.floor(u/30),d:u%30}; }
+function calcBase(c){ if(!HOBONG||!(+c.ch>0)) return null; var br=baseRem(c), m=br?br.m:+c.crm||0, d=br?br.d:+c.crd||0, ex=[];
   if(m) ex.push({s:"1900-01-01",e:hbS(Date.UTC(1900,m,1)/864e5-1),r:"100",x:false});
   if(d) ex.push({s:"1950-01-01",e:"1950-01-"+pad(d),r:"100",x:false});
   var r=calc({q:Object.keys(HOBONG.기산호봉)[0],edu:Object.keys(HOBONG.학령)[0],add:"0",asof:c.asof,rows:c.rows.concat(ex)}); if(!r||!r.rows) return r;
@@ -5739,11 +5741,16 @@ function build(root){
     var mp=el("div","cv-chips"); pn.appendChild(mp); [["","처음부터 획정"],["1","현 호봉에서 이어서 (정정·재획정)"]].forEach(function(m){ var b=btn(m[1],"pill",function(){ c.base=m[0]; if(c.base&&!c.ch&&c.dec&&c.dec.h){ c.ch=String(c.dec.h); c.crm=c.dec.rm!=null?String(c.dec.rm):""; c.crd=c.dec.rd!=null?String(c.dec.rd):""; } c.pay.tlEdited=false; save(); draw(); }); b.setAttribute("aria-pressed",(c.base||"")===m[0]?"true":"false"); mp.appendChild(b); });
     var g=grid(pn);
     if(c.base){
-      pn.insertBefore(el("p","hb-say","지금 받는 호봉과 잔여 기간을 넣고, 새로 인정할 경력만 더해요. 자격·학력과 예전 경력은 넣지 않아도 돼요. 더할 경력이 없으면 비워 두고 정정 단계로 넘어가요."),mp);
+      pn.insertBefore(el("p","hb-say","지금 받는 호봉과 그 호봉을 받은 날을 넣으면 호봉 확정일 현재 잔여 기간이 계산돼요. 그다음 새로 인정할 경력만 더해요. 자격·학력과 예전 경력은 넣지 않아도 돼요. 더할 경력이 없으면 비워 두고 정정 단계로 넘어가요."),mp);
       fld(g,"현 호봉",c.ch,function(v){ c.ch=v; c.pay.tlEdited=false; },{type:"number",min:1,max:40,hint:c.dec&&c.dec.h?"직전 호봉획정표: "+c.dec.h+"호봉":"",redraw:true});
-      fld(g,"잔여 개월",c.crm,function(v){ c.crm=v; c.pay.tlEdited=false; },{type:"number",min:0,max:11,redraw:true});
-      fld(g,"잔여 일",c.crd,function(v){ c.crd=v; c.pay.tlEdited=false; },{type:"number",min:0,max:29,redraw:true});
-      fld(g,"호봉 확정일",c.asof,function(v){ c.asof=v; },{type:"date",hint:"바뀐 호봉을 적용할 날 · 잔여는 이 날 기준",redraw:true});
+      fld(g,"현 호봉 받은 날",c.cfrom,function(v){ c.cfrom=v; c.pay.tlEdited=false; },{type:"date",hint:"마지막 승급일(또는 획정일) · 그날 잔여가 0이었을 때",redraw:true});
+      fld(g,"호봉 확정일",c.asof,function(v){ c.asof=v; c.pay.tlEdited=false; },{type:"date",hint:"바뀐 호봉을 적용할 날",redraw:true});
+      var br=baseRem(c);
+      if(br){ var ro=function(l,v,h){ var x=fld(g,l,String(v),function(){},{hint:h}); x.readOnly=true; x.style.background="var(--surface-2,#f4f5f7)"; };
+        ro("잔여 개월",br.m,"받은 날 ~ 확정일 전날로 계산"); ro("잔여 일",br.d,"");
+        if(br.m>=12) pn.appendChild(el("div","hb-note","현 호봉을 받은 뒤 1년이 넘었어요("+br.m+"개월 "+br.d+"일). 그사이 정기승급이 있었다면 현 호봉과 받은 날을 마지막 승급 기준으로 고쳐 주세요. 승급이 빠졌던 것이면 그대로 두면 빠진 승급까지 셈해요.")); }
+      else { fld(g,"잔여 개월",c.crm,function(v){ c.crm=v; c.pay.tlEdited=false; },{type:"number",min:0,max:11,hint:"받은 날을 넣으면 자동",redraw:true});
+        fld(g,"잔여 일",c.crd,function(v){ c.crd=v; c.pay.tlEdited=false; },{type:"number",min:0,max:29,redraw:true}); }
       sub(pn,"더할 경력",c.rows.length?c.rows.length+"건":"없으면 비워 두세요");
     } else {
     pn.insertBefore(el("p","hb-say","자격으로 기산호봉, 학력으로 학령을 정하고 경력마다 환산율을 골라요. 환산율은 경력 종류를 고르면 예규 [별표 1] 비율이 들어가요."),mp);

@@ -5618,8 +5618,8 @@ function salFromRows(name,rows,yHint){ var txt=name+" "+rows.map(function(r){ re
 function yearlyNice(rows){ var cell=function(v){ return v==null?"":String(v).replace(/\s+/g," ").trim(); }, num=function(v){ if(typeof v==="number") return v; var t=cell(v).replace(/,/g,""); return /^-?\d+(\.\d+)?(e\d+)?$/i.test(t)?+t:NaN; };
   var year=0, name="", job="", status="", grade=null, cols=null, ni=-1, list=[], sum=null, first="";
   rows.forEach(function(r){ r=r||[]; var cs=r.map(cell);
-    var hi=cs.indexOf("항목명"); if(hi>=0){ var mp={}; cs.forEach(function(t,i){ var m=/^(20\d\d)\s*년\s*(\d{1,2})\s*월$/.exec(t); if(m){ mp[i]=+m[2]; year=year||+m[1]; } }); if(Object.keys(mp).length){ cols=mp; ni=hi; } return; }
-    cs.forEach(function(t,i){ var m=/^(20\d\d)\s*년도\s+(\S+)/.exec(t); if(m&&!name){ name=m[2]; year=year||+m[1]; }
+    var hi=cs.indexOf("항목명"); if(hi>=0){ var mp={}; cs.forEach(function(t,i){ var m=/^((?:19|20)\d\d)\s*년\s*(\d{1,2})\s*월$/.exec(t); if(m){ mp[i]=+m[2]; year=year||+m[1]; } }); if(Object.keys(mp).length){ cols=mp; ni=hi; } return; }
+    cs.forEach(function(t,i){ var m=/^((?:19|20)\d\d)\s*년도\s+(\S+)/.exec(t); if(m&&!name){ name=m[2]; year=year||+m[1]; }
       if(/^(재직|휴직|퇴직|정직|직위해제)$/.test(t)) status=status||t;
       if(t==="최초임용일"){ for(var j0=i+1;j0<cs.length;j0++) if(cs[j0]){ var fd=/^(\d{4})\.(\d{2})\.(\d{2})/.exec(cs[j0]); if(fd) first=fd[1]+"-"+fd[2]+"-"+fd[3]; break; } }
       if(/^(급여직종구분|직위|직급)$/.test(t)){ for(var j=i+1;j<cs.length;j++) if(cs[j]){ if(t==="직급"||t==="직위"){ var g=/([1-9])\s*급/.exec(cs[j]); if(g&&grade==null) grade=+g[1]; } if(t==="급여직종구분"||!job) job=cs[j]; break; } } });
@@ -5965,12 +5965,13 @@ function build(root){
     else { var mo=p.more!=null&&p.more!==""?+p.more:-(+p.shift||0), fp=fillPaid(paid).list; tl=E.buildFromShift(fp,{startK:a.startK,endK:a.endK,shift:-(mo%12),add:(+p.addH||0)+(mo<0?Math.ceil(mo/12):Math.floor(mo/12))}); }
     return tl; }
   function runs(paid){ var o=[]; paid.forEach(function(x){ var l=o[o.length-1]; if(l&&l.h===x.h&&l.state===x.state) l.to=x.k; else o.push({from:x.k,to:x.k,h:x.h,state:x.state}); }); return o; }
-  function readNice(c,fs,box,done){ needXLSX().then(function(){ return fs.reduce(function(p,f){ return p.then(function(){ return f.arrayBuffer().then(function(b){ var wb=XLSX.read(b,{type:"array"}), sh=wb.Sheets[wb.SheetNames[0]];
+  function readNice(c,fs,box,done){ var seen={}, dup=[], got=[]; needXLSX().then(function(){ return fs.reduce(function(p,f){ return p.then(function(){ return f.arrayBuffer().then(function(b){ var wb=XLSX.read(b,{type:"array"}), sh=wb.Sheets[wb.SheetNames[0]];
         var rw=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:null}), x; try{ x=E.parseNice(rw); }catch(e0){ try{ x=yearlyNice(rw); }catch(e1){ throw /항목명|수당합계|본봉/.test(rw.map(function(r){ return (r||[]).join(" "); }).join(" "))?e1:e0; } }
-        x.file=f.name+(x.form?" · "+x.form:""); c.pay.files[x.year]=x; }).catch(function(e){ box.push(f.name+": "+(e.message||e)); }); }); },Promise.resolve()); })
+        x.file=f.name+(x.form?" · "+x.form:""); if(seen[x.year]) dup.push(x.year+"년: "+seen[x.year]+" → "+f.name); seen[x.year]=f.name; c.pay.files[x.year]=x; got.push(x.year); }).catch(function(e){ box.push(f.name+": "+(e.message||e)); }); }); },Promise.resolve()); })
       .catch(function(e){ box.push(e.message); }).then(function(){ var ys=Object.keys(c.pay.files), last=ys.length?c.pay.files[ys.sort().pop()]:null;
         if(last){ if(!c.name&&last.name) c.name=last.name; if(last.grade&&c.pay.kind==="T"&&!/교/.test(last.job||"")){ c.pay.kind="G"; c.pay.grade=String(last.grade); } }
-        c.pay.tlEdited=false; save(); done(); }); }
+        c.pay.tlEdited=false; var okS=lsSet("hb.cases",CASES); save();
+        c.pay.lastRead={n:fs.length,ok:got.length,years:got.slice().sort(),dup:dup,err:box.slice(),full:!okS,at:Date.now()}; lsSet("hb.cases",CASES); done(); }); }
   /* 4. 정정 */
   ST.fix=function(pn,c){ var p=c.pay, r=calc(c);
     pn.appendChild(el("p","hb-say","호봉이 정정돼 이미 준 급여를 다시 맞출 때만 해요. 나이스 › 본봉/수당 월별내역 엑셀을 소급 기간 연도마다 올리고, 정당 호봉을 정하면 다음 단계에서 달마다 차액을 계산해요."));
@@ -5982,7 +5983,13 @@ function build(root){
     if(p.mode==="A"&&!p.h&&r&&r.유효&&p.start===c.asof){ p.h=String(r.호봉); p.rm=String(r.잔여.m); p.rd=String(r.잔여.d); }
     var dr=el("div","hb-drop"), fi=el("input"); fi.type="file"; fi.multiple=true; fi.accept=".xlsx,.xls"; fi.hidden=true; dr.appendChild(el("b",null,"나이스 급여 파일 올리기")); dr.appendChild(el("small",null,"본봉/수당 월별내역 또는 연도별 급여 총 지급현황 엑셀 · 연도마다 한 개씩, 여러 개를 한 번에")); pn.appendChild(dr); pn.appendChild(fi);
     var em=el("div","hb-read"); pn.appendChild(em);
-    function go2(fs){ if(!fs.length) return; em.textContent="읽는 중…"; var errs=[]; readNice(c,fs,errs,function(){ draw(); if(errs.length) setTimeout(function(){ var m=app.querySelector(".hb-read"); if(m) m.textContent=errs.join(" / "); },0); }); }
+    function go2(fs){ if(!fs.length) return; em.textContent="읽는 중… ("+fs.length+"개)"; var errs=[]; readNice(c,fs,errs,function(){ draw(); }); }
+    var LR=p.lastRead; if(LR){ var lb=el("div",LR.err.length||LR.dup.length||LR.full?"hb-note":"tkmsg on ok");
+      lb.appendChild(el("div",null,"방금 올린 파일 "+LR.n+"개 중 "+LR.ok+"개를 읽었어요"+(LR.years.length?" ("+LR.years.join(", ")+"년)":"")+". 지금 들어 있는 해는 "+Object.keys(p.files).length+"개예요."));
+      if(LR.dup.length) lb.appendChild(el("div",null,"같은 해로 읽혀 나중 파일로 바뀐 것: "+LR.dup.join(" / ")+" — 연도를 확인해 주세요."));
+      if(LR.err.length) LR.err.forEach(function(t){ lb.appendChild(el("div",null,"못 읽음 — "+t)); });
+      if(LR.full) lb.appendChild(el("div",null,"브라우저 저장 공간이 부족해 다음에 열면 일부가 사라질 수 있어요. 끝난 사람은 목록에서 지워 주세요."));
+      var lx=btn("×",null,function(){ delete p.lastRead; save(); draw(); }); lx.style.cssText="border:0;background:none;color:var(--muted);cursor:pointer;float:right"; lb.insertBefore(lx,lb.firstChild); pn.insertBefore(lb,em.nextSibling); }
     dr.onclick=function(){ fi.click(); }; fi.onchange=function(){ go2([].slice.call(fi.files)); fi.value=""; };
     ["dragenter","dragover"].forEach(function(t){ dr.addEventListener(t,function(e){ e.preventDefault(); dr.classList.add("over"); }); }); ["dragleave","drop"].forEach(function(t){ dr.addEventListener(t,function(e){ e.preventDefault(); dr.classList.remove("over"); }); });
     dr.addEventListener("drop",function(e){ go2([].slice.call(e.dataTransfer.files)); });

@@ -205,7 +205,9 @@ function gbNeed(c){ var out={}; Object.keys(c.pay.files||{}).forEach(function(y)
     for(var i=1;i<d.length;i++){ var k=d[i]-d[i-1]; if(!g||k<g) g=k; }
     if(g&&!d.every(function(v){ return v%g===0&&v/g<=10; })) g=0;
     if(!g&&d.length===1){ for(var n=1;n<=10;n++){ var u=d[0]/n; if(u===Math.floor(u)&&u>=50000&&u<=120000&&(!g||Math.abs(u-80000)<Math.abs(g-80000))) g=u; } g=g?-g:0; }   /* 한 단계뿐이면 추정만(음수로 표시) */
-    out[y]={ex:d,guess:g}; }); return out; }
+    out[y]={ex:d,guess:g}; });
+  if(c.pay.kind!=="G"&&Object.keys(c.pay.files||{}).length&&c.__real){ var FP=fillPaid(E.paidTimelineOnly(c.__real)); FP.list.forEach(function(x){ var y=Math.floor(x.k/100); if(x.est&&x.h>40&&!out[y]&&E.PAY&&E.PAY[y]) out[y]={ex:[],guess:0,est:true}; }); }
+  return out; }
 function hbName(h,kind){ h=+h; return kind!=="G"&&h>40?"40호봉+근속가봉 "+(h-40)+"회":h+"호봉"; }
 /* 급여 파일이 없는 해 채우기: 앞뒤 기록에서 찾은 승급월마다 1호봉씩 올랐다고 보고 기지급 호봉을 이어 붙인다(est:true).
    다음 파일의 실제 호봉과 다르면 mis에 남긴다(휴직 등으로 승급이 늦춰진 경우) */
@@ -220,6 +222,14 @@ function fillPaid(paid){ var ok=paid.filter(function(x){ return x.h; }), out=[],
     else { if(gap.indexOf(Math.floor(k/100))<0) gap.push(Math.floor(k/100)); if(last&&M){ var h=Math.min(50,last.h+(k%100===M?1:0)); last={k:k,h:h,state:"ok",est:true}; out.push(last); } }
     k=E.addMonths(k,1); }
   return {list:out,mis:mis,M:M,gap:gap.filter(function(y){ return !paid.some(function(x){ return Math.floor(x.k/100)===y; }); })}; }
+/* 급여 파일이 없는 해: 그해 봉급표에서 기지급 호봉(정기승급으로 채운 값)의 봉급을 '본봉'으로 넣은 파일을 만들어 엔진에 함께 준다.
+   봉급표 금액은 그해 실제 금액이고, 봉급에 따라 달라지는 수당(정근수당·명절휴가비 등)은 파일이 있어야 셈한다 */
+function payAt(y,h,kind,grade){ var P=E.PAY&&E.PAY[y]; if(!P||!h) return null; var v=kind==="G"?(P.G&&P.G[+grade]||[])[h-1]:(P.T||[])[h-1]; return v==null?null:v; }
+function synthFiles(c,a){ var p=c.pay, out=[], miss=[]; if(p.synth===false) return {files:out,miss:miss,years:[]};
+  var FP=fillPaid(E.paidTimelineOnly(a)), by={};
+  FP.list.forEach(function(x){ if(!x.est) return; var y=Math.floor(x.k/100); if(FP.gap.indexOf(y)<0) return; var v=payAt(y,x.h,p.kind,p.grade); if(v==null){ miss.push(x.k); return; } (by[y]=by[y]||{})[x.k%100]=v; });
+  Object.keys(by).forEach(function(y){ out.push({year:+y,name:"",job:"",status:"",grade:null,hobong:null,items:{"본봉":by[y]},file:"(파일 없음 · 봉급표)",synth:true}); });
+  return {files:out,miss:miss,years:Object.keys(by).map(Number)}; }
 function cTitle(c){ return (c.name||"이름 없음")+(c.base?(+c.ch>0?" · 현 "+c.ch+"호봉":""):c.q?" · "+c.q.replace(/\s*등\(.*\)$/,""):""); }
 
 var CSS=[
@@ -474,8 +484,10 @@ function build(root){
     P.innerHTML=h; document.body.classList.add("hb-printing"); var done=function(){ document.body.classList.remove("hb-printing"); P.innerHTML=""; window.removeEventListener("afterprint",done); }; window.addEventListener("afterprint",done); setTimeout(function(){ window.print(); },60); }
 
   /* ---------- 정정·정산 ---------- */
-  function pargs(c){ gbApply(); var p=c.pay, sk=ymK(p.start), ys=Object.keys(p.files).map(Number), ek=p.end?ymK(p.end):ys.length?Math.max.apply(null,ys)*100+12:(new Date().getFullYear()+1)*100+12; return {files:Object.keys(p.files).map(function(k){ return p.files[k]; }),kind:p.kind,defG:+p.grade||9,startK:sk||0,endK:ek,overrides:p.ov}; }
-  function buildTl(c){ var p=c.pay, a=pargs(c); if(!p.start) return []; var paid=Object.keys(p.files).length?E.paidTimelineOnly(a):[], tl;
+  function pargs(c,real){ gbApply(); var p=c.pay, sk=ymK(p.start), ys=Object.keys(p.files).map(Number), ek=p.end?ymK(p.end):ys.length?Math.max.apply(null,ys)*100+12:(new Date().getFullYear()+1)*100+12;
+    var a={files:Object.keys(p.files).map(function(k){ return p.files[k]; }),kind:p.kind,defG:+p.grade||9,startK:sk||0,endK:ek,overrides:p.ov}; if(real) return a;
+    var S=synthFiles(c,a); a.synth=S; a.files=a.files.concat(S.files); return a; }
+  function buildTl(c){ var p=c.pay, a=pargs(c,true); if(!p.start) return []; var paid=Object.keys(p.files).length?E.paidTimelineOnly(a):[], tl;
     if(p.mode==="A"){ var h=+p.h; if(!h) return []; tl=E.buildFromDecision({startDate:p.start,h:h,remM:+p.rm||0,remD:+p.rd||0,autoStep:p.auto,endK:a.endK});
       if(p.kind==="K"&&!p.auto){ var prev=null; paid.forEach(function(x){ if(x.k<a.startK){ prev=x.h; return; } if(x.h&&prev&&x.h!==prev) tl.push({from:x.k,h:x.h,note:"재계약 재획정(기지급 기준) — 획정표 확인"}); if(x.h) prev=x.h; }); tl.sort(function(x,y){ return x.from-y.from; }); } }
     else { var mo=p.more!=null&&p.more!==""?+p.more:-(+p.shift||0), fp=fillPaid(paid).list; tl=E.buildFromShift(fp,{startK:a.startK,endK:a.endK,shift:-(mo%12),add:(+p.addH||0)+(mo<0?Math.ceil(mo/12):Math.floor(mo/12))}); }
@@ -506,11 +518,13 @@ function build(root){
     if(p.kind==="G") fld(g,"계급",p.grade,function(v){ p.grade=v; },{sel:["9","8","7","6","5","4","3","2","1"].map(function(x){ return [x,x+"급"]; }),redraw:true});
     fld(g,"정정 소급 적용일",p.start,function(v){ p.start=v; p.tlEdited=false; },{type:"date",hint:"정정된 호봉을 처음 적용하는 날",redraw:true});
     fld(g,"정산 마지막 달",p.end,function(v){ p.end=v; p.tlEdited=false; },{type:"month",hint:"비우면 올린 파일 끝까지",redraw:true});
-    if(ys.length){ var paid=E.paidTimelineOnly(Object.assign(pargs(c),{startK:p.start?ymK(p.start):0})); sub(pn,"지금까지 지급된 호봉","급여에서 거꾸로 셈");
+    if(ys.length){ var paid=E.paidTimelineOnly(Object.assign(pargs(c,true),{startK:p.start?ymK(p.start):0})); sub(pn,"지금까지 지급된 호봉","급여에서 거꾸로 셈");
       var tw=el("div","hb-tw"), tb=el("table","hb-t"); tw.appendChild(tb); pn.appendChild(tw); var bd=el("tbody"); tb.appendChild(bd);
       var FP=fillPaid(paid), R0=[]; FP.list.forEach(function(x){ var l=R0[R0.length-1]; if(l&&l.h===x.h&&l.state===x.state&&!!l.est===!!x.est) l.to=x.k; else R0.push({from:x.k,to:x.k,h:x.h,state:x.state,est:x.est}); });
       R0.forEach(function(x){ var tr=el("tr"); tr.appendChild(el("td",null,E.ymStr(x.from)+(x.to!==x.from?" ~ "+E.ymStr(x.to):""))); var td=el("td","r",x.h?hbName(x.h,p.kind):x.state==="zero"?"본봉 없음":x.state==="nopay"?"봉급표 없음":"거꾸로 셀 수 없음"); if(x.est){ td.appendChild(el("small",null," 파일 없음 · "+FP.M+"월 정기승급으로 채움")); tr.style.color="var(--muted)"; } tr.appendChild(td); bd.appendChild(tr); });
-      if(FP.gap.length) pn.appendChild(el("div","hb-note",(FP.gap.length>2?FP.gap[0]+"~"+FP.gap[FP.gap.length-1]:FP.gap.join("·"))+"년 급여 파일이 없어요. 정당 호봉 줄은 "+(FP.M?FP.M+"월 정기승급으로 채워 이어 셌지만, 그 해의 차액은 파일을 올려야 정산돼요(나이스에서 연도마다 내려받아 한꺼번에 올려요).":"승급월을 찾지 못해 채우지 못했어요. 빈 해 파일을 올려 주세요.")));
+      if(FP.gap.length){ var gy=FP.gap.length>2?FP.gap[0]+"~"+FP.gap[FP.gap.length-1]:FP.gap.join("·");
+        pn.appendChild(el("div","hb-note",gy+"년 급여 파일이 없어요. "+(FP.M?"그 사이는 "+FP.M+"월 정기승급으로 기지급 호봉을 채웠어요. "+(p.synth===false?"그 해 차액은 파일을 올려야 정산돼요.":"그 해 차액은 해마다의 봉급표로 본봉 차액을 계산해요. 정근수당·명절휴가비처럼 봉급에 따라 달라지는 수당까지 맞추려면 그 해 파일을 올려 주세요(나이스에서 연도마다 내려받아 한꺼번에)."):"승급월을 찾지 못해 채우지 못했어요. 빈 해 파일을 올려 주세요.")));
+        if(FP.M){ var sl=el("label","tkf wide"), sc=el("input"); sc.type="checkbox"; sc.checked=p.synth!==false; sc.onchange=function(){ p.synth=sc.checked; save(); draw(); }; var sr=el("span"); sr.style.cssText="display:flex;gap:8px;align-items:center;font-size:14px"; sr.appendChild(sc); sr.appendChild(document.createTextNode("파일 없는 해는 봉급표로 본봉 차액 계산")); sl.appendChild(sr); pn.appendChild(sl); } }
       FP.mis.forEach(function(m){ pn.appendChild(el("div","hb-note",E.ymStr(m.k)+" 실제 지급 "+hbName(m.h,p.kind)+"인데 정기승급으로 채운 값은 "+hbName(m.pred,p.kind)+"이에요. 그 사이 휴직 등으로 승급이 늦춰졌다면 빈 해 파일을 올리거나 정당 호봉 줄을 고쳐 주세요.")); }); }
     sub(pn,"정당 호봉");
     var mp=el("div","cv-chips"); pn.appendChild(mp); [["B","기지급에서 기간 더하기"],["A","호봉획정표 기준"]].forEach(function(m){ var b=btn(m[1],"pill",function(){ p.mode=m[0]; p.modeSet=1; p.tlEdited=false; save(); draw(); }); b.setAttribute("aria-pressed",p.mode===m[0]?"true":"false"); mp.appendChild(b); });
@@ -532,9 +546,9 @@ function build(root){
     bar.appendChild(btn("+ 줄","hb-add",function(){ var l=p.tl[p.tl.length-1]; p.tl.push({from:l?E.addMonths(l.from,12):ymK(p.start)||ymK(today()),h:l?l.h+1:+p.h||1,note:"직접 추가"}); p.tlEdited=true; save(); draw(); }));
     if(p.tlEdited) bar.appendChild(btn("자동으로 다시 채우기","btn ghost",function(){ p.tlEdited=false; save(); draw(); }));
     pn.appendChild(el("p","cv-law","휴직 등으로 승급이 늦춰진 기간이 있으면 적용 시작 월을 고쳐 주세요. 잔여기간을 채우는 달의 다음 달 1일부터 승급해요."+(p.kind==="G"?"":" 교원 41~50호봉은 40호봉 + 근속가봉 1~10회예요(예: 근속가봉 3회 = 43).")));
-    var need=gbNeed(c), ny=Object.keys(need);
+    c.__real=pargs(c,true); var need=gbNeed(c), ny=Object.keys(need); delete c.__real;
     if(ny.length){ sub(pn,"근속가봉","40호봉을 넘은 몫"); pn.appendChild(el("p","hb-say","본봉이 40호봉 금액보다 많은 해가 있어요. 40호봉을 넘으면 승급기간마다 근속가봉이 더해져요(공무원보수규정 제30조의2, 10회까지). 41~50호봉을 '40호봉 + 근속가봉 1~10회'로 셈해요."));
-      var gg=grid(pn); ny.forEach(function(y){ var u=gbUser()[y], d=need[y], h=GB0[y]?"현행 규정 "+GB0[y].toLocaleString()+"원":d.guess>0?"급여 파일에서 찾음: "+d.guess.toLocaleString()+"원":d.guess<0?"추정 "+(-d.guess).toLocaleString()+"원 — 그해 규정 금액을 확인해 넣어 주세요":"그해 금액을 넣어 주세요";
+      var gg=grid(pn); ny.forEach(function(y){ var u=gbUser()[y], d=need[y], h=GB0[y]?"현행 규정 "+GB0[y].toLocaleString()+"원":d.est?"파일 없는 해 — 그해 규정 금액을 넣어 주세요":d.guess>0?"급여 파일에서 찾음: "+d.guess.toLocaleString()+"원":d.guess<0?"추정 "+(-d.guess).toLocaleString()+"원 — 그해 규정 금액을 확인해 넣어 주세요":"그해 금액을 넣어 주세요";
         if(!u&&!GB0[y]&&d.guess>0){ var o=gbUser(); o[y]=d.guess; lsSet("hb.gb",o); u=d.guess; }
         fld(gg,y+"년 근속가봉 1회",u||GB0[y]||"",function(v){ var o=gbUser(); if(+v>0) o[y]=+v; else delete o[y]; lsSet("hb.gb",o); p.tlEdited=false; },{type:"number",min:0,hint:h,redraw:true}); });
       if(ny.some(function(y){ return !gbOf(y); })) pn.appendChild(el("div","hb-note","근속가봉 금액이 비어 있는 해는 기지급 호봉을 거꾸로 셀 수 없어요. 그해 「공무원보수규정」 제30조의2 금액을 넣어 주세요.")); }
@@ -570,6 +584,9 @@ function build(root){
     if(!Object.keys(p.files).length||!p.tl.length){ pn.appendChild(el("p","hb-say","정정 단계에서 급여 파일을 올리고 정당 호봉을 정하면 여기서 달마다 차액이 나와요.")); return; }
     var R; try{ R=E.compute(Object.assign(pargs(c),{timeline:p.tl})); }catch(e){ pn.appendChild(el("div","tkmsg on bad","계산하지 못했어요: "+(e.message||e))); return; }
     R=adjYears(c,R); c.res={net:R.net,plus:R.plus,minus:R.minus}; save();
+    var SY=(pargs(c).synth||{}); if(SY.years&&SY.years.length){ R.rows.forEach(function(r){ if(SY.years.indexOf(Math.floor(r.k/100))>=0) r.notes=(r.notes||[]).concat("파일 없음 · 봉급표로 본봉만 계산"); });
+      pn.appendChild(el("div","hb-note",SY.years[0]+(SY.years.length>1?"~"+SY.years[SY.years.length-1]:"")+"년은 급여 파일 대신 해마다의 봉급표로 본봉 차액만 계산했어요(기지급 호봉은 정기승급으로 채운 값). 정근수당·명절휴가비 등 차액은 그 해 파일을 올리면 더해져요.")); }
+    if(SY.miss&&SY.miss.length) pn.appendChild(el("div","hb-note","봉급표 금액을 찾지 못한 달 "+SY.miss.length+"개는 빠졌어요("+E.ymStr(SY.miss[0])+" 등). 40호봉을 넘는 달이면 정정 단계에서 그해 근속가봉 금액을 넣어 주세요."));
     var box=el("div","cv-calc"); pn.appendChild(box); var first=R.rows.length?R.rows[0].k:null, last=R.rows.length?R.rows[R.rows.length-1].k:null;
     var age=first?((new Date().getFullYear()*12+new Date().getMonth()+1)-(Math.floor(first/100)*12+first%100))/12:0;
     tiles(box,[{l:"추가 지급",v:won(R.plus),c:R.plus?"ok":""},{l:"환수",v:won(Math.abs(R.minus)),c:R.minus?"bad":""},{l:"차감 정산액",v:wonS(R.net)+"원",c:R.net>0?"ok":R.net<0?"bad":"",s:R.net>0?"더 줄 돈":R.net<0?"돌려받을 돈":"차이 없음"},

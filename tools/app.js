@@ -5670,6 +5670,17 @@ function fillPaid(paid){ var ok=paid.filter(function(x){ return x.h; }), out=[],
 /* 급여 파일이 없는 해: 그해 봉급표에서 기지급 호봉(정기승급으로 채운 값)의 봉급을 '본봉'으로 넣은 파일을 만들어 엔진에 함께 준다.
    봉급표 금액은 그해 실제 금액이고, 봉급에 따라 달라지는 수당(정근수당·명절휴가비 등)은 파일이 있어야 셈한다 */
 function payAt(y,h,kind,grade){ var P=E.PAY&&E.PAY[y]; if(!P||!h) return null; var v=kind==="G"?(P.G&&P.G[+grade]||[])[h-1]:(P.T||[])[h-1]; return v==null?null:v; }
+/* 봉급 인상이 늦게 반영된 해(예: 2018.1월은 전년도 봉급표로 주고 2월에 1월 인상분을 소급). 파일을 그해 봉급표 기준으로 고쳐 읽는다.
+   본봉: 앞달=전년도 표 금액, 다음 달=당년 표+앞달 차액 합 → 앞달·다음 달 모두 당년 표로. 정근수당·명절휴가비 소급분(앞달 금액×차액/옛 본봉)은 앞달로 옮긴다. 합계는 그대로 */
+function lateRaise(f,kind,grade){ var y=+f.year, b=f.items&&f.items["본봉"]; if(!b||!E.PAY||!E.PAY[y-1]) return f;
+  var hOf=function(yy,v){ for(var h=1;h<=60;h++){ var t=payAt(yy,h,kind,grade); if(t==null) break; if(t===v) return h; } return 0; };
+  var ms=Object.keys(b).map(Number).filter(function(m){ return b[m]; }).sort(function(x,z){ return x-z; }), early=[], sum=0, i=0;
+  for(;i<ms.length;i++){ var m=ms[i], h=hOf(y-1,b[m]); if(!h||hOf(y,b[m])) break; var t=payAt(y,h,kind,grade); if(t==null||t<=b[m]) break; early.push({m:m,h:h,old:b[m],d:t-b[m]}); sum+=t-b[m]; }
+  if(!early.length||i>=ms.length) return f; var M=ms[i], hM=hOf(y,b[M]-sum); if(!hM) return f;
+  var it={}; Object.keys(f.items).forEach(function(n){ it[n]=Object.assign({},f.items[n]); }); var nb=it["본봉"];
+  early.forEach(function(e){ nb[e.m]=payAt(y,e.h,kind,grade); }); nb[M]=b[M]-sum;
+  ["정근수당","명절휴가비"].forEach(function(n){ var x=it[n]; if(!x||!x[M]) return; early.forEach(function(e){ if(!x[e.m]||!x[M]) return; var r=x[e.m]*e.d/e.old; if(Math.abs(x[M]-r)<=10){ x[e.m]+=x[M]; delete x[M]; } }); });
+  return Object.assign({},f,{items:it,late:early.map(function(e){ return e.m; }).concat([M])}); }
 /* 설날·추석날 양력 날짜(명절휴가비 지급기준일, 수당규정 제18조의3). 지급은 그 달로 잡는다(실제는 보수지급일 또는 기준일 앞뒤 15일) */
 var HOLI={2010:["02-14","09-22"],2011:["02-03","09-12"],2012:["01-23","09-30"],2013:["02-10","09-19"],2014:["01-31","09-08"],2015:["02-19","09-27"],2016:["02-08","09-15"],2017:["01-28","10-04"],2018:["02-16","09-24"],2019:["02-05","09-13"],2020:["01-25","10-01"],2021:["02-12","09-21"],2022:["02-01","09-10"],2023:["01-22","09-29"],2024:["02-10","09-17"],2025:["01-29","10-06"],2026:["02-17","09-25"]};
 function ysBase(c){ var p=c.pay; if(p.ys0) return p.ys0; var f=Object.keys(p.files||{}).map(function(k){ return p.files[k].first; }).filter(Boolean).sort(); return f[0]||""; }
@@ -5957,7 +5968,7 @@ function build(root){
 
   /* ---------- 정정·정산 ---------- */
   function pargs(c,real){ gbApply(); var p=c.pay, sk=ymK(p.start), ys=Object.keys(p.files).map(Number), ek=p.end?ymK(p.end):ys.length?Math.max.apply(null,ys)*100+12:(new Date().getFullYear()+1)*100+12;
-    var a={files:Object.keys(p.files).map(function(k){ return p.files[k]; }),kind:p.kind,defG:+p.grade||9,startK:sk||0,endK:ek,overrides:p.ov}; if(real) return a;
+    var a={files:Object.keys(p.files).map(function(k){ return lateRaise(p.files[k],p.kind,p.grade); }),kind:p.kind,defG:+p.grade||9,startK:sk||0,endK:ek,overrides:p.ov}; if(real) return a;
     var S=synthFiles(c,a); a.synth=S; a.files=a.files.concat(S.files); return a; }
   function buildTl(c){ var p=c.pay, a=pargs(c,true); if(!p.start) return []; var paid=Object.keys(p.files).length?E.paidTimelineOnly(a):[], tl;
     if(p.mode==="A"){ var h=+p.h; if(!h) return []; tl=E.buildFromDecision({startDate:p.start,h:h,remM:+p.rm||0,remD:+p.rd||0,autoStep:p.auto,endK:a.endK});

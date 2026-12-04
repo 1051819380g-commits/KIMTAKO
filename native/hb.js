@@ -735,10 +735,9 @@ function build(root){
       sn:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD,fill:{fgColor:{rgb:"FFF2CC"}}}, u:{font:{name:F,sz:9},alignment:{horizontal:"right"}},
       l:{font:{name:F,sz:10,bold:true},fill:{fgColor:{rgb:"D9E1F2"}},border:BD,alignment:{vertical:"center",wrapText:true}}, v:{font:{name:F,sz:10},border:BD,alignment:{vertical:"center",wrapText:true}}, vn:{font:{name:F,sz:10,bold:true},numFmt:NUM,border:BD}};
     var sty=function(ws,r,c,k){ var a=XLSX.utils.encode_cell({r:r,c:c}); if(!ws[a]) ws[a]={t:"s",v:""}; ws[a].s=ST[k]; if(ST[k].numFmt&&ws[a].t==="n") ws[a].z=ST[k].numFmt; };
-    /* 사정호봉: 그해 안에서 기지급→정당 호봉이 바뀌면 바뀐 달마다 나눠 적음(예: 28호봉→28호봉(1~3월), 29호봉→28호봉(4~12월)) */
-    var hbAt=function(rows){ var o=[]; rows.forEach(function(r){ var l=o[o.length-1]; if(l&&l.a===r.paidH&&l.b===r.trueH) l.to=r.k; else o.push({a:r.paidH,b:r.trueH,from:r.k,to:r.k}); });
-      var ml=function(k){ return K?E.ymStr(k):(k%100)+"월"; }, mr=function(x){ return x.from===x.to?ml(x.from):(K?E.ymStr(x.from):x.from%100)+"~"+ml(x.to); };
-      return o.map(function(x){ return hbName(x.a,p.kind)+"→"+hbName(x.b,p.kind)+(o.length>1?"("+mr(x)+")":""); }).join(", "); };
+    /* 사정호봉: 그해 정당 호봉만, 바뀌면 바뀐 날을 붙여 짧게(예: 28호봉→29호봉(4.1일자)) */
+    var hbAt=function(rows){ var o=[]; rows.forEach(function(r){ if(!o.length||o[o.length-1].h!==r.trueH) o.push({h:r.trueH,k:r.k}); });
+      return o.map(function(x,i){ return hbName(x.h,p.kind)+(i?"("+(K&&Math.floor(x.k/100)!==Math.floor(o[0].k/100)?Math.floor(x.k/100)+".":"")+(x.k%100)+".1일자)":""); }).join("→"); };
     var gk=function(k){ var y=Math.floor(k/100), m=k%100; return K?(m>=3?y:y-1):y; }, groups={}; R.rows.forEach(function(r){ (groups[gk(r.k)]=groups[gk(r.k)]||[]).push(r); });
     var tl=p.tl.map(function(x){ return E.ymStr(x.from)+" "+hbName(x.h,p.kind); }).join(", ");
     /* 요약 */

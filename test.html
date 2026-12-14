@@ -3845,6 +3845,13 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 }
 
 
+
+/* 이번 달 '+ 일정 추가'를 작은 팝업으로 */
+.ckmadd:not([hidden]){position:fixed!important;left:50%;top:28%;transform:translate(-50%,-28%);z-index:1500;width:min(420px,92vw);margin:0!important;background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:14px!important;padding:18px 18px 16px!important;box-shadow:0 0 0 100vmax rgba(15,23,42,.38),0 20px 50px rgba(0,0,0,.3)!important;display:flex!important;flex-wrap:wrap;gap:10px;align-items:flex-end;animation:ckv2pop .18s ease}
+.ckmadd:not([hidden]) .ckmaddh{flex:0 0 100%;font-size:16px}
+.ckmadd:not([hidden]) label{flex:0 0 100%;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.ckmadd:not([hidden]) label input{width:100%;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
+.ckmadd:not([hidden]) button{flex:1}
 /* 월간 달력은 이번 달에 합침 */
 #ckcats [data-cat="__mon"]{display:none!important}
 .ckh-mon>h2,.ckh-mon>.note{display:none}
@@ -3983,6 +3990,10 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
   /* 학교급을 바꾸면 메뉴를 새로 만드니 그때도 정리 */
   var obs=new MutationObserver(function(){ obs.disconnect(); try{ arrange(); }catch(e){} go(); });
   function go(){ var c=document.getElementById("ckcats"), h=document.querySelector("header .hdr"); if(c) obs.observe(c,{childList:true}); if(h) obs.observe(h,{childList:true}); }
+  /* 일정 추가 팝업: 바깥 누르거나 Esc면 닫기 */
+  function mclose(){ var f=document.querySelector(".ckmadd:not([hidden])"); if(f) f.hidden=true; }
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape") mclose(); });
+  document.addEventListener("mousedown",function(e){ var f=document.querySelector(".ckmadd:not([hidden])"); if(f&&!f.contains(e.target)&&!/일정 추가/.test((e.target.closest&&e.target.closest("button")||{}).textContent||"")) mclose(); });
   WIDE.addEventListener("change",function(){ arrange(); dispatchEvent(new Event("resize")); });
   function start(){ if(window.ckMode) MODE=window.ckMode(); arrange(); tabMark(); go(); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();

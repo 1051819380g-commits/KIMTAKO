@@ -1205,7 +1205,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
 <main>
   <p class="cknotice" id="cknotice"><span style="flex:1">업무 참고용 자료예요. 날짜·기준은 2026학년도 원문 기준이니, 실제로 처리하기 전에 그해 공문과 원문을 꼭 확인하세요.</span><button type="button" aria-label="안내 닫기" title="닫기" style="border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:inherit;padding:2px 6px">×</button></p>
   <script>/* 왼쪽 카드가 두 줄 리본 아래에 붙도록 머리글 실제 높이를 --hdr 에 넣는다 */
-  (function(){ var h=document.querySelector("header"), f=function(){ document.documentElement.style.setProperty("--hdr",h.offsetHeight+"px"); };
+  (function(){ var h=document.querySelector("header"), f=function(){ document.documentElement.style.setProperty("--hdr",(matchMedia("(min-width:1100px)").matches?0:h.offsetHeight)+"px"); };
     f(); if(window.ResizeObserver) new ResizeObserver(f).observe(h); })();</script>
   <script>/* 안내는 하루 한 번만: 그날 처음 열 때 보이고, 같은 날 다시 열면 숨김. × 로 바로 닫기 */
   (function(){ var n=document.getElementById("cknotice"), d=new Date(), t=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(), k="kbg.notice";
@@ -2410,7 +2410,7 @@ function ckToolMark(){ var cur=CK.mode==="tool"?(TKALIAS[CK.tool]||CK.tool):"", 
 window.ckOpenTool=function(k){ if(!CKL.length){ setTimeout(function(){ window.ckOpenTool(k); },150); return; } CK.mode="tool"; CK.tool=TKALIAS[k]||k; ckSave(); ckRender(); window.scrollTo(0,0); };
 window.tkShow=window.ckOpenTool;   /* 도구 안에서 다른 도구 열기(예: 본예산 → 학운위 문서) */
 /*/CKTOOL*/
-function ckRender(){ if(!CKL.length) return; ckHist(); document.body.classList.toggle("ckasking",CK.mode==="ask"); var sp=document.querySelector("#v-chk .split"); if(sp) sp.classList.toggle("ckcalmode",CK.mode==="cal"||CK.mode==="mon"||CK.mode==="ask"||CK.mode==="gian"||CK.mode==="tool"); ckSide(); if(CK.mode==="cal") ckCal(); else if(CK.mode==="mon") ckMon(); else if(CK.mode==="ask") ckAsk(); else if(CK.mode==="gian") ckGian(); else if(CK.mode==="tool") ckTool(); else ckMain(); ckCats(); ckToolMark(); }
+function ckRender(){ if(!CKL.length) return; ckHist(); document.body.classList.toggle("ckasking",CK.mode==="ask"); var sp=document.querySelector("#v-chk .split"); if(sp) sp.classList.toggle("ckcalmode",CK.mode==="cal"||CK.mode==="mon"||CK.mode==="ask"||CK.mode==="gian"||CK.mode==="tool"); ckSide(); if(CK.mode==="cal") ckCal(); else if(CK.mode==="mon") ckMon(); else if(CK.mode==="ask") ckAsk(); else if(CK.mode==="gian") ckGian(); else if(CK.mode==="tool") ckTool(); else ckMain(); ckCats(); ckToolMark(); if(window.ckV2) window.ckV2(CK.mode); }
 /* 업무 메뉴 3단: [연간 달력][행정][교무] → (마우스를 올리면) 분야 리본 → (분야에 올리면) 업무 목록. 모바일은 누르면 열고 다시 누르면 닫기.
    교무 분야는 경남교육청 학교업무 도움자료(중고등학교) 분류를 따른다 */
 var CKGROUPS=[["행정",["회계","계약","급여","인사","학운위","행정","시설","물품·재산","급식","기록물","신설학교"]],["교무",["담임업무","교무","교육과정·평가","연구","정보","과학·수학","인성","체육·안전","교감업무","돌봄·방과후","안전·보건","특수교육과정","개별화교육","특수 학적","관련서비스","지원센터","대회·행사","교무행정"]]];
@@ -3597,5 +3597,160 @@ if(window.CKTOURFIRST) setTimeout(ckTour,400);
   place();
   var h0=/^#tool=([a-z]+)/.exec(location.hash||""); if(h0){ try{ history.replaceState(history.state,"",location.pathname+location.search); }catch(e){} if(window.ckOpenTool) window.ckOpenTool(h0[1]); } })();</script>
 <!--/CKTOOLS-->
+<style id="ckv2">@font-face{font-family:'S-Core Dream';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-3Light.woff') format('woff');font-weight:300;font-display:swap}
+@font-face{font-family:'S-Core Dream';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-4Regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:'S-Core Dream';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-5Medium.woff') format('woff');font-weight:500;font-display:swap}
+@font-face{font-family:'S-Core Dream';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-6Bold.woff') format('woff');font-weight:700;font-display:swap}
+@font-face{font-family:'S-Core Dream';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-7ExtraBold.woff') format('woff');font-weight:800;font-display:swap}
+
+:root:root{--ground:#F2F4F8;--surface:#FFFFFF;--surface-2:#F8F9FC;--surface-3:#ECEFF5;--ink:#1A2433;--ink-2:#3E4A5C;--muted:#5C6677;--line:#DCE1EA;--line-strong:#C3CAD6;--accent:#2A4BA0;--accent-soft:#E4EAF7;--accent-ink:#22408C;--accent-line:#A9B9E0;--bar:#2A4BA0;--bar-ink:#FFFFFF;--sans:"S-Core Dream",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--side:248px}
+@media (prefers-color-scheme:dark){:root:root:not([data-theme="light"]){--ground:#0F1420;--surface:#161C2A;--surface-2:#1B2232;--surface-3:#222B3D;--ink:#E6EAF2;--ink-2:#BAC3D3;--muted:#8A95A8;--line:#283043;--line-strong:#37415A;--accent:#7F9BE6;--accent-soft:#1A2544;--accent-ink:#AFC2F2;--accent-line:#2E4580;--bar:#1E3570;--bar-ink:#FFFFFF}}
+:root:root[data-theme="dark"]{--ground:#0F1420;--surface:#161C2A;--surface-2:#1B2232;--surface-3:#222B3D;--ink:#E6EAF2;--ink-2:#BAC3D3;--muted:#8A95A8;--line:#283043;--line-strong:#37415A;--accent:#7F9BE6;--accent-soft:#1A2544;--accent-ink:#AFC2F2;--accent-line:#2E4580;--bar:#1E3570;--bar-ink:#FFFFFF}
+body{font-family:var(--sans);letter-spacing:-.01em}
+/* 파란 머리띠 끄기 */
+header{background:var(--surface)}
+header .hdr{box-shadow:none;clip-path:none;background:none;padding:12px 16px}
+header .brand h1{color:var(--ink);font-size:18px;letter-spacing:-.03em}
+header .brand h1 span{font-size:10px!important;padding:1px 6px!important;border-radius:4px!important}
+header .brand .sub{display:none}
+header .ckhelpbtn{background:var(--surface);color:var(--ink-2);border:1px solid var(--line);border-radius:8px;font-weight:500}
+header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
+.ckc[aria-expanded="true"],.ckc.on{background:var(--accent-soft);color:var(--accent-ink)}
+.cksearch input{border-radius:9px;border-color:var(--line);background:var(--surface-2);padding:9px 11px}
+.cksearch input:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
+.ckqico{display:none}
+.cktabs{display:none}
+.ckv2h{display:none}
+.ckv2seg{display:flex;gap:4px}
+
+/* ── 넓은 화면: 왼쪽 메뉴 ── */
+@media (min-width:1100px){
+  header{position:fixed;left:0;top:0;bottom:0;width:var(--side);z-index:40;border-bottom:0;border-right:1px solid var(--line);background:var(--surface-2);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 14px}
+  header .hdr{display:contents}
+  header .brand{order:0;padding:20px 8px 14px;flex:none}
+  header .navwrap{order:1;max-width:none;padding:0;margin:0}
+  #ckcats{border:0;padding:0;display:flex;flex-direction:column;gap:2px}
+  #ckcats .cktop{display:contents}
+  #ckcats .ckc{width:100%;justify-content:flex-start;padding:8px 10px;border-radius:8px;font-size:14px;font-weight:500;color:var(--ink-2)}
+  #ckcats .ckc:hover{background:var(--surface-3);color:var(--ink)}
+  #ckcats .ckc.on,#ckcats .ckc[aria-expanded="true"]{background:var(--surface);color:var(--accent-ink);box-shadow:0 0 0 1px var(--line);font-weight:700}
+  #ckcats .ckc .n{margin-left:auto}
+  #ckcats .cksearch{order:-1;margin:0 0 12px;flex:none;min-width:0;width:100%}
+  #ckcats .ckres{position:fixed;left:calc(var(--side) + 10px);right:auto;top:12px;width:min(460px,calc(100vw - var(--side) - 30px));max-height:calc(100vh - 24px)}
+  #ckcats .ckres:not(:empty){box-shadow:0 14px 34px -12px rgba(26,36,51,.35)}
+  #ckcats .ckccal{order:1}
+  #ckcats .ckv2h{order:2;display:block;font-size:12px;font-weight:700;color:var(--muted);padding:14px 10px 4px}
+  #ckcats .ckv2seg{order:3;display:flex;gap:2px;background:var(--surface-3);border-radius:9px;padding:3px}
+  #ckcats .ckv2seg .ckc{flex:1;justify-content:center;padding:6px 4px;font-size:13.5px}
+  #ckcats .ckv2seg .ckc .n{margin-left:4px}
+  #ckcats .ckv2seg .ckc[aria-expanded="true"]{box-shadow:0 1px 2px rgba(26,36,51,.15)}
+  #ckcats .ckdrop{order:4;border:0;margin:4px 0 0;position:static}
+  #ckcats .ckrib{flex-direction:column;align-items:stretch;gap:1px;padding:0}
+  #ckcats .ckrib .ckc{padding:6px 10px 6px 14px;font-size:13.5px}
+  #ckcats .ckrib .ckc[aria-expanded="true"]{box-shadow:inset 3px 0 0 var(--accent);background:var(--surface)}
+  #ckcats .ckpanel{position:fixed;left:var(--side);top:0;bottom:0;right:auto;width:min(460px,calc(100vw - var(--side) - 40px));max-height:none;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:12px 0 28px -18px rgba(26,36,51,.35);padding:0 18px}
+  #ckcats .ckpanel.open{max-height:none;padding:20px 18px}
+  #ckcats .ckgrid{grid-template-columns:1fr}
+  #ckcats .ckccal[data-cat="__gian"],#ckcats .ckccal[data-cat="__ask"]{order:5}
+  #ckcats .ckccal[data-cat="__gian"]{margin-top:10px}
+  header #cktools{order:2;position:static!important;display:block!important;width:auto!important;transform:none!important;visibility:visible!important;height:auto!important;max-height:none!important;max-width:none!important;overflow:visible!important;padding:0!important;margin:14px 0 0;border:0!important;box-shadow:none!important;background:none!important}
+  header #cktools h2{padding:6px 10px;font-size:12px;cursor:pointer;display:flex;align-items:center;border-radius:8px;user-select:none}
+  header #cktools h2:hover{background:var(--surface-3);color:var(--ink)}
+  header #cktools h2::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 3px auto;transition:transform .15s}
+  header #cktools.fold h2::after{transform:rotate(-45deg);margin-bottom:0}
+  header #cktools.fold .cktl{display:none}
+  header #cktools .cktc{min-height:34px;box-shadow:none;border-color:transparent;background:none;border-radius:8px;padding:5px 10px}
+  header #cktools .cktc:hover{background:var(--surface-3)}
+  header #cktools .cktc.on{background:var(--surface);border-color:var(--line)}
+  header #cktools .cktc b{font-weight:500;font-size:13.5px}
+  #cktoolsbtn{display:none!important}
+  header .ckhelpbtn,header .ckfavwrap{order:3}
+  header .ckv2foot{order:3;margin-top:auto;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px}
+  header .ckv2foot .ckhelpbtn,header .ckv2foot .ckfavwrap{margin:0}
+  header .ckv2foot .ckfavwrap{flex:1 1 100%}
+  header .ckv2foot .ckfavopen{width:100%;justify-content:center}
+  body{padding-left:var(--side)}
+  main{max-width:1280px}
+}
+/* ── 좁은 화면: 위는 작게, 아래 탭 막대 ── */
+@media (max-width:1099px){
+  header .hdr{padding:10px 14px 6px;gap:8px;flex-wrap:nowrap;align-items:center}
+  header .brand{min-width:0;overflow:hidden}
+  header .brand h1{font-size:17px;overflow:hidden;text-overflow:ellipsis}
+  header .ckv2foot{display:flex;gap:4px;flex:none;align-items:center}
+  header .ckv2foot .ckhelpbtn{padding:5px 8px;font-size:12.5px;margin:0}
+  header .ckv2foot .ckfavwrap{margin:0}
+  header .ckv2foot #cklvbtn{font-size:0}
+  header .ckv2foot #cklvbtn b{font-size:12.5px}
+  header .ckv2foot .ckfavopen{font-size:0;gap:0;padding:5px 7px}
+  header .ckv2foot .ckfavopen .ckstar{width:16px;height:16px}
+  header .navwrap{padding:0 14px}
+  #ckcats .ckccal{display:none}
+  #cktoolsbtn{display:none!important}
+  .cktabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--surface);border-top:1px solid var(--line);padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
+  .cktabs button{font:inherit;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;padding:5px 0;cursor:pointer}
+  .cktabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .cktabs [aria-current="page"]{color:var(--accent-ink);font-weight:700}
+  body{padding-bottom:64px}
+  .cktopbtn{bottom:80px}
+}
+@media print{.cktabs{display:none!important}body{padding:0!important}header{position:static!important;width:auto!important}}
+</style><script id="ckv2js">
+(function(){
+  var WIDE=matchMedia("(min-width:1100px)");
+  var I={cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',job:'<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',gian:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/>',ask:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4"/>',tool:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
+  var bar=document.createElement("nav"); bar.className="cktabs"; bar.setAttribute("aria-label","주 메뉴");
+  [["cal","달력"],["job","업무"],["gian","기안문"],["ask","질문"],["tool","도구"]].forEach(function(x){
+    var b=document.createElement("button"); b.type="button"; b.dataset.k=x[0];
+    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+I[x[0]]+'</svg>'+x[1];
+    b.onclick=function(ev){ var k=x[0], q=function(s){ return document.querySelector(s); };
+      if(k==="cal"){ var c=q('#ckcats [data-cat="__cal"]'); c&&c.click(); }
+      else if(k==="gian"){ var g=q('#ckcats [data-cat="__gian"]'); g&&g.click(); }
+      else if(k==="ask"){ var a=q('#ckcats [data-cat="__ask"]'); a&&a.click(); }
+      else if(k==="tool"){ ev.stopPropagation(); var t=document.getElementById("cktoolsbtn"); t&&t.click(); }
+      else { OPENJOB=true; tabMark(); OPENJOB=false; var e=q('#ckcats [data-grp][aria-expanded="true"]')||q('#ckcats [data-grp]'); if(e&&e.getAttribute("aria-expanded")!=="true") e.click(); window.scrollTo(0,0); var h=q("header"); h&&h.scrollIntoView(); }
+    };
+    bar.appendChild(b);
+  });
+  document.body.appendChild(bar);
+  function tabMark(){ var m=MODE;
+    if(OPENJOB) m="flow";
+    var k=m==="cal"||m==="mon"?"cal":m==="gian"?"gian":m==="ask"?"ask":m==="tool"?"tool":"job";
+    bar.querySelectorAll("button").forEach(function(b){ if(b.dataset.k===k) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); }); }
+  /* 메뉴 정리: 행정·교무를 '업무 찾기' 아래 나란히, 사용법·학교급·자주 찾는 업무는 메뉴 아래쪽 */
+  function arrange(){
+    var cats=document.getElementById("ckcats"), top=cats&&cats.querySelector(".cktop"); if(!top) return;
+    if(!top.querySelector(".ckv2seg")){ var gs=top.querySelectorAll("[data-grp]"); if(gs.length){
+      var h=document.createElement("div"); h.className="ckv2h"; h.textContent="업무 찾기";
+      var s=document.createElement("div"); s.className="ckv2seg"; top.insertBefore(h,gs[0]); top.insertBefore(s,gs[0]);
+      gs.forEach(function(g){ g.firstChild.nodeValue=g.firstChild.nodeValue.replace("업무",""); s.appendChild(g); }); } }
+    var hdr=document.querySelector("header .hdr"), f=document.querySelector("header .ckv2foot");
+    if(!f){ f=document.createElement("div"); f.className="ckv2foot"; }
+    ["#cklvbtn","#ckhelpbtn",".ckfavwrap"].forEach(function(s){ var e=document.querySelector("header "+s); if(e&&e.parentNode!==f) f.appendChild(e); });
+    if(f.parentNode!==hdr) hdr.appendChild(f);
+    var tl=document.getElementById("cktools"), hd=document.querySelector("header");
+    if(tl){ if(WIDE.matches){ if(tl.parentNode!==hd) hd.appendChild(tl); } else if(tl.parentNode===hd) document.body.appendChild(tl);
+      var h2=tl.querySelector("h2");
+      if(h2&&!h2.dataset.v2){ h2.dataset.v2=1; h2.setAttribute("role","button"); h2.tabIndex=0;
+        var op=false; try{ op=localStorage.getItem("kbg.v2tools")==="open"; }catch(e){}
+        if(!op&&MODE!=="tool") tl.classList.add("fold");
+        var tg=function(){ var f=tl.classList.toggle("fold"); try{ localStorage.setItem("kbg.v2tools",f?"":"open"); }catch(e){} };
+        h2.onclick=tg; h2.onkeydown=function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); tg(); } }; }
+      if(MODE==="tool") tl.classList.remove("fold"); }
+    var fo=document.getElementById("ckfavopen");
+    if(fo&&!fo.dataset.v2){ fo.dataset.v2=1; fo.addEventListener("click",function(){ if(!WIDE.matches) return; var fv=document.getElementById("ckfav"); if(!fv||fv.hidden) return;
+      var r=fo.getBoundingClientRect(); fv.style.right="auto"; fv.style.left=(r.right+10)+"px"; fv.style.top=Math.max(8,Math.min(r.top,innerHeight-fv.offsetHeight-8))+"px"; }); }
+  }
+  var MODE="", OPENJOB=false;
+  window.ckV2=function(m){ MODE=m; try{ arrange(); tabMark(); }catch(e){} };
+  /* 학교급을 바꾸면 메뉴를 새로 만드니 그때도 정리 */
+  var obs=new MutationObserver(function(){ obs.disconnect(); try{ arrange(); }catch(e){} go(); });
+  function go(){ var c=document.getElementById("ckcats"), h=document.querySelector("header .hdr"); if(c) obs.observe(c,{childList:true}); if(h) obs.observe(h,{childList:true}); }
+  WIDE.addEventListener("change",function(){ arrange(); dispatchEvent(new Event("resize")); });
+  function start(){ arrange(); tabMark(); go(); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();
+  setTimeout(start,400);
+})();
+</script><!--/ckv2-->
 </body>
 </html>

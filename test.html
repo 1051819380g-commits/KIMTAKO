@@ -2179,9 +2179,13 @@ function ckHome(){
   var all=el("button","ckh-link","연간 달력 전체 보기"); all.type="button"; all.onclick=function(){ CK.mode="cal"; ckSave(); ckRender(); window.scrollTo(0,0); };
   var restBox=box("이번 달 남은 일",null,function(s){
     if(!rest.length&&!loose.length){ s.appendChild(el("p","note","이번 달에 남은 일정이 없어요.")); return; }
+    /* 12-15: 업무(분야)별로 묶음 — 분야 순서는 메뉴와 같게, 안에서는 날짜 순 → 날짜 미정 */
+    var G={}; rest.forEach(function(u){ (G[u.x.cat]=G[u.x.cat]||[]).push(ckCalRow(u.x,lab(u))); });
+    loose.forEach(function(x){ (G[x.cat]=G[x.cat]||[]).push(ckCalRow(x,ckCalCut(x.dl,M+"월"))); });
     var g=el("div","ckh-grid"); s.appendChild(g);
-    rest.forEach(function(u){ g.appendChild(ckCalRow(u.x,lab(u))); });
-    loose.forEach(function(x){ g.appendChild(ckCalRow(x,ckCalCut(x.dl,M+"월"))); }); },all); restBox.classList.add("ckh-rest");
+    Object.keys(G).sort(function(a,b){ return CKCATS.indexOf(a)-CKCATS.indexOf(b); }).forEach(function(c){
+      var gp=el("div","ckh-grp"), h=el("h4",null); h.appendChild(el("span","ckcg ckh-gdot c"+CKCATS.indexOf(c))); h.appendChild(document.createTextNode(c)); h.appendChild(el("small",null,G[c].length+"건")); gp.appendChild(h);
+      G[c].forEach(function(r){ gp.appendChild(r); }); g.appendChild(gp); }); },all); restBox.classList.add("ckh-rest");
   /* 하던 업무 */
   var cs=(CK.cases||[]).filter(function(c){ var n=ckCount(c); return CKBY[c.t]&&n.d<n.n; });
   if(cs.length) rc.appendChild(box("하던 업무",null,function(s){ cs.slice(0,5).forEach(function(c){ var n=ckCount(c), b=el("button","ckh-case"); b.type="button";
@@ -3863,10 +3867,15 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckh-wk .ckh-box{margin-bottom:0}
 .ckh-r .ckh-box{margin-bottom:16px}
 .ckh-rest{margin-top:20px}
-.ckh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:2px 18px}
+.ckh-grid{columns:340px;column-gap:20px}
+.ckh-grp{break-inside:avoid;margin:0 0 14px;padding:10px 12px 6px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.ckh-grp h4{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:14.5px}
+.ckh-grp h4 small{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+.ckh-grp .ckcr .ckcg{display:none}
+:root .ckh-grp h4 .ckh-gdot{width:9px;height:9px;min-width:0;padding:0;border:0;border-radius:50%;background:var(--cgfg);font-size:0;flex:none}
 @media (max-width:1679px){ .ckh-lay{grid-template-columns:minmax(0,1fr) 290px;grid-template-areas:"cal wk" "cal tl"} .ckh-r{margin-top:0} }
 @media (max-width:1099px){ .ckh-lay{grid-template-columns:1fr;grid-template-areas:"cal" "wk" "tl"} }
-@media (max-width:860px){ .ckh-grid{grid-template-columns:1fr} }
+@media (max-width:860px){ .ckh-grid{columns:1} }
 /* 월간 달력은 이번 달에 합침 */
 #ckcats [data-cat="__mon"]{display:none!important}
 .ckh-mon>h2,.ckh-mon>.note{display:none}

@@ -2201,7 +2201,7 @@ function ckHome(){
 }
 window.ckMode=function(){ return CK.mode; };
 window.ckGoHome=function(){ CK.mode="home"; ckSave(); ckRender(); window.scrollTo(0,0); };
-/* 흐름도 화면 오른쪽 도움 칸(12-14): 이 업무 일정·내 진행·관련 도구·관련 기안문·질문하기·근거 자료 */
+/* 흐름도 화면 오른쪽 칸(12-14): 근거 자료만(일정·진행·도구·기안문·질문은 사용자 요청으로 뺌) */
 function ckAside(){
   var d=$("#ckdetail"); if(!d||!d.firstChild) return;
   var cs=ckCase(CK.cur), t=cs&&CKBY[cs.t]; if(!t) t=CKBY[CK.pv]; if(!t) return;
@@ -2210,54 +2210,6 @@ function ckAside(){
   d.appendChild(main); d.appendChild(as); d.classList.add("ckfl");
   function box(h,fill){ var s=el("section","ckfl-box"); s.appendChild(el("h3",null,h)); fill(s); if(s.childNodes.length>1) as.appendChild(s); }
   var now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  /* 1. 이 업무 일정 */
-  box("이 업무 일정",function(s){
-    var L=ckCalL().filter(function(x){ return x.ck&&x.ck[0]===t.id; }).map(function(x){
-      var dt=null; if(typeof x.m==="number"&&x.d!=null){ dt=new Date(now.getFullYear(),x.m-1,x.d); if(dt<today) dt=new Date(now.getFullYear()+1,x.m-1,x.d); }
-      return {x:x,dt:dt}; }).sort(function(a,b){ return (a.dt?a.dt-0:9e15)-(b.dt?b.dt-0:9e15); });
-    L.slice(0,6).forEach(function(u){ var b=el("button","ckfl-row"); b.type="button";
-      var dd=u.dt?Math.round((u.dt-today)/864e5):null;
-      b.appendChild(el("span","ckfl-when"+(dd!=null&&dd<=7?" hot":""),dd==null?(u.x.dl||"").slice(0,14):(dd===0?"오늘":"D-"+dd)));
-      var tx=el("span","ckfl-tx"); tx.appendChild(el("b",null,u.x.t)); tx.appendChild(el("small",null,(u.x.ck[1]+1)+"단계 · "+(u.x.dl||""))); b.appendChild(tx);
-      b.onclick=function(){ ckFocus(u.x.ck[1]); }; s.appendChild(b); });
-  });
-  /* 2. 내 진행 */
-  box("내 진행",function(s){
-    var my=(CK.cases||[]).filter(function(c){ return c.t===t.id; });
-    my.slice(0,4).forEach(function(c){ var n=ckCount(c), b=el("button","ckfl-case"+(cs===c?" on":"")); b.type="button";
-      b.appendChild(el("b",null,c.name)); var bar=el("span","ckh-bar"), f=el("i"); f.style.width=(n.n?Math.round(n.d/n.n*100):0)+"%"; bar.appendChild(f); b.appendChild(bar);
-      b.appendChild(el("small",null,(c.end?"끝남 · ":"")+n.d+"/"+n.n+"단계 · 시작 "+c.at));
-      b.onclick=function(){ CK.cur=c.id; CK.mode="flow"; ckSave(); ckRender(); }; s.appendChild(b); });
-    var f=el("form","ckfl-new"), nm=el("input"), go=el("button","btn",my.length?"하나 더 시작":"업무 시작하기");
-    nm.placeholder="이름 (예: 2027 "+t.title.replace(/\s*\(.*$/,"").slice(0,12)+")"; nm.setAttribute("aria-label","업무 이름"); go.type="submit";
-    f.onsubmit=function(e){ e.preventDefault(); ckStart(t.id,nm.value); }; f.appendChild(nm); f.appendChild(go); s.appendChild(f);
-  });
-  /* 3. 관련 도구 */
-  box("관련 도구",function(s){
-    var T=[]; try{ T=JSON.parse(document.getElementById("TKMETA").textContent).tools; }catch(e){}
-    var go=t.steps.map(function(x){ return x.go; }).filter(Boolean);
-    T.filter(function(x){ return (x.ck||[]).some(function(c){ return c.id===t.id; })||go.indexOf(x.id)>=0; }).forEach(function(x){
-      var b=el("button","ckfl-tool"); b.type="button"; b.appendChild(el("b",null,x.name)); if(x.sum) b.appendChild(el("span",null,(/^(.+?[.다요])(\s|$)/.exec(String(x.sum))||[0,String(x.sum)])[1]));
-      b.onclick=function(){ if(window.ckOpenTool) window.ckOpenTool(x.id); }; s.appendChild(b); });
-  });
-  /* 4. 관련 기안문 */
-  box("관련 기안문",function(s){
-    var STOP=["업무","관리","운영","처리","및","등","학교","계획"], ws=t.title.replace(/\(.*?\)/g," ").split(/[\s·,ㆍ\/]+/).filter(function(w){ return w.length>=2&&STOP.indexOf(w)<0; });
-    if(!ws.length||typeof CKGIAN==="undefined") return;
-    var R=CKGIAN.map(function(g,i){ var h=g[2]||"", sc=ws.filter(function(w){ return h.indexOf(w)>=0; }).length; return {g:g,i:i,sc:sc}; }).filter(function(r){ return r.sc>0; })
-      .sort(function(a,b){ return b.sc-a.sc; }).slice(0,5);
-    R.forEach(function(r){ var b=el("button","ckfl-link",r.g[2].replace(/^\[[^\]]*\]\s*/,"")); b.type="button"; b.title=r.g[2];
-      b.onclick=function(){ CKGS.q=r.g[2]; CKGS.lv=""; CKGS.cat=""; CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); }; s.appendChild(b); });
-    if(R.length){ var m=el("button","ckh-link","기안문 모음에서 더 찾기"); m.type="button"; m.onclick=function(){ CKGS.q=ws.slice(0,2).join(" "); CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); }; s.appendChild(m); }
-  });
-  /* 5. 질문하기 */
-  box("이 업무 질문하기",function(s){
-    var f=el("form","ckfl-ask"), q=el("textarea"); q.rows=2; q.placeholder="예: "+t.title.replace(/\s*\(.*$/,"")+"에서 기한을 넘기면 어떻게 하나요?"; q.setAttribute("aria-label","질문");
-    var go=el("button","btn","질문하기"); go.type="submit";
-    f.onsubmit=function(e){ e.preventDefault(); var v=q.value.trim(); CK.mode="ask"; ckSave(); ckRender(); window.scrollTo(0,0);
-      setTimeout(function(){ var ta=document.querySelector("#ckdetail textarea"); if(ta&&v){ ta.value=v; ta.dispatchEvent(new Event("input",{bubbles:true})); ta.focus(); } },60); };
-    f.appendChild(q); f.appendChild(go); s.appendChild(f);
-  });
   /* 6. 근거 자료 */
   box("근거 자료",function(s){
     var seen={}, n=0; t.steps.forEach(function(x){ var b=(x.bt||"").replace(/\s+/g," ").trim(); if(!b||seen[b]||n>=6) return; seen[b]=1; n++; s.appendChild(el("p","ckfl-src",b)); });

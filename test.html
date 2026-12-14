@@ -3776,7 +3776,7 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
   header .ckv2foot .ckfavwrap{flex:1 1 100%}
   header .ckv2foot .ckfavopen{width:100%;justify-content:center}
   body{padding-left:var(--side)}
-  main{max-width:1280px}
+  main{max-width:1680px;margin:0;padding:22px 28px 56px}
 }
 /* ── 좁은 화면: 위는 작게, 아래 탭 막대 ── */
 @media (max-width:1099px){
@@ -3869,11 +3869,12 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 /* ── 흐름도 화면: 왼쪽 업무 고르기 빼고, 오른쪽 도움 칸 ── */
 .split:not(.ckcalmode)>.ckside{display:none!important}
 #v-chk .split:not(.ckcalmode){grid-template-columns:minmax(0,1fr)!important}
-#ckdetail.ckfl{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}
+#ckdetail.ckfl{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start;background:none!important;border:0!important;padding:0!important;box-shadow:none!important}
+#ckdetail.ckfl>.ckfl-main{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px 22px}
 .ckfl-main{min-width:0}
-.ckfl-side{position:sticky;top:calc(var(--hdr,0px) + 16px);display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - var(--hdr,0px) - 32px);overflow-y:auto;scrollbar-width:thin}
-.ckfl-box{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.ckfl-box h3{font-size:13.5px;font-weight:700;color:var(--ink-2);margin:0 0 8px}
+.ckfl-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ckfl-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.ckfl-box h3{font-size:15px;font-weight:700;color:var(--ink);margin:0 0 8px;letter-spacing:-.02em}
 .ckfl-row,.ckfl-case,.ckfl-tool,.ckfl-link{display:flex;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:6px;cursor:pointer;gap:8px;align-items:flex-start}
 .ckfl-row:hover,.ckfl-case:hover,.ckfl-tool:hover,.ckfl-link:hover{border-color:var(--accent-line);background:var(--accent-soft)}
 .ckfl-when{flex:none;min-width:44px;font-size:12px;font-weight:700;color:var(--accent-ink)}
@@ -3888,11 +3889,11 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckfl-new input,.ckfl-ask textarea{font:inherit;font-size:13px;border:1px solid var(--line-strong);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink);resize:vertical}
 .ckfl-new .btn,.ckfl-ask .btn{align-self:flex-end;padding:6px 12px;font-size:13px}
 .ckfl-src{font-size:12px;color:var(--muted);margin:4px 0 0;line-height:1.45}
-@media (max-width:1279px){ #ckdetail.ckfl{grid-template-columns:1fr} .ckfl-side{position:static;max-height:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))} }
+@media (max-width:1279px){ #ckdetail.ckfl{grid-template-columns:1fr} }
 
 /* 감사 지적 */
 .ckau-lead{font-size:12px;color:var(--muted);margin:-4px 0 6px}
-.ckau-it{background:var(--surface);border:1px solid var(--line);border-radius:9px;margin-top:6px;padding:0}
+.ckau-it{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;margin-top:6px;padding:0}
 .ckau-it>summary{cursor:pointer;list-style:none;display:flex;gap:7px;align-items:baseline;padding:8px 10px;font-size:13px}
 .ckau-it>summary::-webkit-details-marker{display:none}
 .ckau-it>summary b{font-weight:500;flex:1;min-width:0}

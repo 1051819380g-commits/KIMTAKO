@@ -1236,14 +1236,15 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
     <h2 id="ckhelpt">업무 체크리스트 사용법</h2>
     <p class="lead">학교 행정·교무 업무를 흐름도와 단계별 체크로 따라가는 도구예요.</p>
     <ol>
-      <li><b>연간 달력</b>에서 이번 달 할 일과 다가오는 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
-      <li><b>행정업무·교무업무</b> 메뉴나 오른쪽 위 <b>검색</b>에서 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
+      <li>처음 화면 <b>이번 달</b>에서 이번 달 달력과 이번 주 할 일, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
+      <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
+      <li>왼쪽 메뉴 <b>업무 찾기</b>에서 행정·교무를 누르면 분야가 펼쳐지고(다시 누르면 접힘), 분야를 고르면 업무 목록이 나와요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
       <li><b>업무 시작하기</b>를 누르면 그 업무가 '진행 중'에 들어가요. 단계를 끝낼 때마다 체크하고, 메모와 예정일을 적어요.</li>
       <li>회의일·개교일 같은 <b>★ 중심 일정</b>을 넣으면 공고 7일 전 같은 앞뒤 기한이 자동으로 잡혀요.</li>
       <li><b>월간 달력</b>에서 일정을 끌어 날짜를 옮기고, 달력 밖으로 끌면 빼요. '+ 일정 추가'로 내 일정도 넣을 수 있어요.</li>
       <li>단계 안의 <b>기안문 예시</b>는 고쳐 쓰고 복사해 업무관리시스템에 붙여 넣어요. 계약 단계에는 <b>계약방법 찾기</b>가 있어요.</li>
-      <li>위쪽 <b>기안문</b> 단추를 누르면 기안문 예시 600여 건을 모아 볼 수 있어요. '노트북 구입', '품의'처럼 하려는 일을 적거나 구분·분야를 골라 찾고, 펼쳐서 고쳐 쓴 뒤 제목·본문을 복사해요.</li>
-      <li>오른쪽 <b>도구 모음</b>(좁은 화면은 오른쪽 끝 단추)에서 본예산 편성·예산 변경·수의·입찰·교복·교과서·학운위·송금내역서·호봉 도구를 열어요. 단계마다 기한을 계산하고 기안문·서식을 채워 줘요.</li>
+      <li>왼쪽 메뉴 <b>기안문</b>을 누르면 기안문 예시 600여 건을 모아 볼 수 있어요. '노트북 구입', '품의'처럼 하려는 일을 적거나 구분·분야를 골라 찾고, 펼쳐서 고쳐 쓴 뒤 제목·본문을 복사해요.</li>
+      <li>왼쪽 메뉴 <b>도구 모음</b>(휴대폰은 아래 <b>도구</b> 탭)에서 본예산 편성·예산 변경·수의·입찰·교복·교과서·학운위·송금내역서·호봉 도구를 열어요. 단계마다 기한을 계산하고 기안문·서식을 채워 줘요.</li>
       <li>도구 모음의 <b>AI 품의</b>에 쇼핑몰 장바구니 캡처를 넣으면 품목을 읽어 품의 제목·본문과 구입 목록을 만들어 줘요. 읽은 품목·금액은 꼭 장바구니와 대조하세요.</li>
       <li>끝난 업무는 <b>엑셀로 받기</b>로 기록을 남겨요.</li>
       <li>궁금한 건 <b>질문하기</b>에 물어보면 경남교육청 업무 자료를 찾아 AI가 답해요.</li>
@@ -3583,15 +3584,16 @@ function ckMonTour(){   /* 월간 달력 안내 — 처음 열 때 1회, '사용
 }
 function ckTour(S0,sk){
   var S=(S0||[
-    ["#cklvbtn","학교급 고르기","먼저 학교급을 골라요. 교무업무 메뉴와 연간·월간 달력이 고른 학교급에 맞게 바뀌어요."],
-    ['[data-cat="__cal"]',"연간 달력","이번 달 할 일과 30일 안에 오는 마감을 한눈에 봐요."],
+    ["#cklvbtn","학교급 고르기","먼저 학교급을 골라요. 교무업무 메뉴와 달력이 고른 학교급에 맞게 바뀌어요."],
+    [".ckv2home, .cktabs [data-k=home]","이번 달","처음 화면이에요. 이번 달 달력과 이번 주 할 일, 바로 쓰는 도구를 한눈에 봐요."],
+    ['[data-cat="__cal"]',"연간 달력","한 해 일정과 30일 안에 오는 마감을 봐요."],
     ['[data-cat="__mon"]',"월간 달력","진행 중인 업무의 예정일과 연간 일정을 한 달 달력으로 봐요. 일정을 끌어서 날짜를 옮길 수 있어요."],
-    ['[data-grp="행정"]',"행정업무","회계·계약·급여·인사 같은 행정실 업무를 분야별로 골라요. 고르면 흐름도와 단계 설명·원문이 나와요."],
+    ['[data-grp="행정"]',"행정업무","누르면 회계·계약·급여·인사 같은 분야가 펼쳐지고, 다시 누르면 접혀요. 분야를 고르면 업무 목록이 나와요."],
     ['[data-grp="교무"]',"교무업무","교무·연구·정보 같은 교무 업무예요. 고른 학교급의 업무만 보여요."],
     ['[data-cat="__gian"]',"기안문 모음","기안문 예시를 모아 봐요. 하려는 일(예: 노트북 구입, 품의)로 찾아 고쳐 쓰고 복사해요."],
     ['[data-cat="__ask"]',"질문하기","궁금한 걸 물어보면 경남교육청 업무 자료와 법령을 찾아 AI가 답해요."],
-    ["#cktools.rail h2, #cktoolsbtn.on","도구 모음","본예산·계약·교복·학운위 같은 일을 단계별로 따라가며 기한을 계산하고 서류를 채워 주는 도구예요. 장바구니 캡처로 품의를 써 주는 AI 품의도 여기 있어요."],
-    [".cktop .cksearch","검색","업무 이름이나 단계 낱말(예: 추경, 정정)로 바로 찾아요."],
+    ["header #cktools h2, .cktabs [data-k=tool]","도구 모음","본예산·계약·교복·학운위 같은 일을 단계별로 따라가며 기한을 계산하고 서류를 채워 주는 도구예요. 장바구니 캡처로 품의를 써 주는 AI 품의도 여기 있어요."],
+    ["#ckcats .cksearch","검색","업무 이름이나 단계 낱말(예: 추경, 정정)로 바로 찾아요."],
     ["#ckfavopen","자주 찾는 업무","업무 화면의 별 단추로 모아 둔 업무를 여기서 바로 열어요."],
     ["#ckhelpbtn","사용법","자세한 사용법과 이 튜토리얼은 언제든 여기서 다시 볼 수 있어요."]
   ]).filter(function(x){ var e=document.querySelector(x[0]); return e&&(e.offsetParent!==null||getComputedStyle(e).position==="fixed")&&e.getClientRects().length; });
@@ -3816,6 +3818,28 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
   .ckh-cols{grid-template-columns:1fr;gap:0}
 }
 
+
+/* ── 3단계: 화면별 다듬기 ── */
+/* 분야 칩: 색 상자 대신 흰 바탕 + 색 점 */
+:root:root .ckcalcat .pill.ckcg,:root:root .ckcalcat .pill.ckcg[aria-pressed]{background:var(--surface);border:1px solid var(--line);color:var(--ink-2);font-weight:500;border-radius:999px;padding:4px 11px 4px 9px;display:inline-flex;align-items:center;gap:6px}
+.ckcalcat .pill.ckcg::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cgfg,var(--accent));flex:none}
+.ckcalcat .pill.ckcg:hover{border-color:var(--line-strong)}
+.ckcalcat .pill.ckcg.offc{color:var(--muted);opacity:.55}
+.ckcalcat .pill.ckcg.offc::before{background:var(--line-strong)}
+.ckcalcat .pill:not(.ckcg){border-radius:999px}
+.ckcalrowh{font-weight:700;color:var(--muted)}
+/* 일정 줄의 분야 표시: 색 글자 상자 대신 점 + 회색 글자 */
+.ckcr .ckcg{background:none!important;border:0!important;color:var(--muted)!important;padding:0!important;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ckcr .ckcg::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cgfg,var(--accent))}
+.ckcr{border-radius:8px}
+.ckcr.go:hover{background:var(--surface-2)}
+/* 칸·카드 모서리와 여백 */
+.detail,.listpane{border-radius:14px!important;border-color:var(--line)!important;box-shadow:none!important}
+.ckcalbox,.ckcalm,.ckmcal,.ckmnext{border-radius:12px!important}
+.ckcalbox h3,.ckcalh{letter-spacing:-.02em}
+#ckdetail>h2{font-size:24px;font-weight:700;letter-spacing:-.03em}
+.btn,.pill{border-radius:9px}
+.cknotice{border-radius:12px}
 @media print{.cktabs{display:none!important}body{padding:0!important}header{position:static!important;width:auto!important}}
 </style><script id="ckv2js">
 (function(){

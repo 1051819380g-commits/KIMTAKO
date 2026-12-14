@@ -2571,7 +2571,7 @@ function ckCats(){
     var n=CKL.filter(function(c){ return ckVis(c)&&g[1].some(function(cat){ return ckIn(c,cat); }); }).length; if(!n) return;
     var b=el("button","ckc ckgbtn"); b.type="button"; b.dataset.grp=g[0]; b.setAttribute("aria-haspopup","true"); b.setAttribute("aria-expanded","false");
     b.appendChild(document.createTextNode(g[0]+"업무")); b.appendChild(el("span","n",String(n)));
-    b.onclick=function(){ var op=drop.classList.contains("open"); if(op&&oG===g[0]) close(); else if(op&&!matchMedia("(prefers-reduced-motion:reduce)").matches){ close(); oG=g[0]; setTimeout(function(){ openGrp(g[0],b); },300); } else openGrp(g[0],b); };   /* 누르면 리본이 열려 그대로 남는다(연간 달력을 누를 때만 닫힘) */
+    b.onclick=function(){ var op=drop.classList.contains("open"); if(op&&oG===g[0]) close(); else if(op&&!matchMedia("(prefers-reduced-motion:reduce)").matches){ var h0=drop.offsetHeight; openGrp(g[0],b); var h1=drop.firstChild.scrollHeight; drop.style.height=h0+"px"; drop.offsetHeight; drop.style.height=h1+"px"; clearTimeout(drop.ckHt); drop.ckHt=setTimeout(function(){ drop.style.height=""; },320); } else openGrp(g[0],b); };   /* 누르면 리본이 열려 그대로 남는다(연간 달력을 누를 때만 닫힘) */
     top.appendChild(b);
   });
   var gb=el("button","ckc ckccal"); gb.type="button"; gb.dataset.cat="__gian"; gb.textContent="기안문";
@@ -3694,7 +3694,7 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckv2seg{display:flex;gap:4px}
 /* 행정·교무 분야 목록: 아코디언처럼 스르륵 열고 닫기 */
 #ckcats .ckdrop{display:grid!important;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .28s ease,opacity .2s ease,visibility 0s .28s}
-#ckcats .ckdrop.open{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s ease,opacity .2s ease}
+#ckcats .ckdrop.open{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s ease,opacity .2s ease,height .28s ease}
 #ckcats .ckdrop>.ckrib{min-height:0;overflow:hidden}
 #ckcats .ckdrop:not(.open){border-top-color:transparent;margin-top:0}
 @media (prefers-reduced-motion:reduce){#ckcats .ckdrop{transition:none}}

@@ -1236,12 +1236,12 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
     <h2 id="ckhelpt">업무 체크리스트 사용법</h2>
     <p class="lead">학교 행정·교무 업무를 흐름도와 단계별 체크로 따라가는 도구예요.</p>
     <ol>
-      <li>처음 화면 <b>이번 달</b>에서 이번 달 달력과 이번 주 할 일, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
+      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 이번 주 할 일, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
       <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
       <li>왼쪽 메뉴 <b>업무 찾기</b>에서 행정·교무를 누르면 분야가 펼쳐지고(다시 누르면 접힘), 분야를 고르면 업무 목록이 나와요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
       <li><b>업무 시작하기</b>를 누르면 그 업무가 '진행 중'에 들어가요. 단계를 끝낼 때마다 체크하고, 메모와 예정일을 적어요.</li>
       <li>회의일·개교일 같은 <b>★ 중심 일정</b>을 넣으면 공고 7일 전 같은 앞뒤 기한이 자동으로 잡혀요.</li>
-      <li><b>월간 달력</b>에서 일정을 끌어 날짜를 옮기고, 달력 밖으로 끌면 빼요. '+ 일정 추가'로 내 일정도 넣을 수 있어요.</li>
+      <li><b>이번 달</b> 달력에서 지난달·다음 달로 넘겨 보고, 일정을 끌어 날짜를 옮기고, 달력 밖으로 끌면 빼요. '+ 일정 추가'로 내 일정도 넣을 수 있어요.</li>
       <li>단계 안의 <b>기안문 예시</b>는 고쳐 쓰고 복사해 업무관리시스템에 붙여 넣어요. 계약 단계에는 <b>계약방법 찾기</b>가 있어요.</li>
       <li>왼쪽 메뉴 <b>기안문</b>을 누르면 기안문 예시 600여 건을 모아 볼 수 있어요. '노트북 구입', '품의'처럼 하려는 일을 적거나 구분·분야를 골라 찾고, 펼쳐서 고쳐 쓴 뒤 제목·본문을 복사해요.</li>
       <li>왼쪽 메뉴 <b>도구 모음</b>(휴대폰은 아래 <b>도구</b> 탭)에서 본예산 편성·예산 변경·수의·입찰·교복·교과서·학운위·송금내역서·호봉 도구를 열어요. 단계마다 기한을 계산하고 기안문·서식을 채워 줘요.</li>
@@ -2161,25 +2161,10 @@ function ckHome(){
   var w=el("div","ckh");
   var hd=el("div","ckh-hd"); hd.appendChild(el("h2",null,M+"월 "+D+"일 "+"일월화수목금토"[now.getDay()]+"요일"));
   var sm=el("p",null); sm.appendChild(document.createTextNode("이번 주 마감 ")); sm.appendChild(el("b",null,week.length+"건")); sm.appendChild(document.createTextNode(", 이번 달 남은 일 "+(rest.length+loose.length)+"건")); hd.appendChild(sm); w.appendChild(hd);
-  /* 이번 달 달력: 월간 달력과 같은 칸 모양(일요일 시작). 연간 일정 + 내 일정, 누르면 그 업무로 */
-  var ru=el("section","ckh-cal"), rh=el("div","ckh-rh"); rh.appendChild(el("b",null,Y+"년 "+M+"월"));
-  var gm=el("button","ckh-link","월간 달력에서 일정 추가·옮기기"); gm.type="button"; gm.onclick=function(){ CK.mode="mon"; CK.mon=""; ckSave(); ckRender(); window.scrollTo(0,0); }; rh.appendChild(gm); ru.appendChild(rh);
-  var ev={}, seen={}, ym=Y+"-"+("0"+M).slice(-2)+"-";
-  cur.forEach(function(u){ var dy=u.t.getDate(), key=dy+"|"+u.x.t.replace(/[\s·・]|운영$/g,""); if(seen[key]) return; seen[key]=1; (ev[dy]=ev[dy]||[]).push(u); });
-  (CK.ev||[]).forEach(function(e){ if(e.d.indexOf(ym)===0){ var dy=+e.d.slice(8); (ev[dy]=ev[dy]||[]).unshift({e:e}); } });
-  var grid=el("div","ckmgrid ckh-grid");
-  ["일","월","화","수","목","금","토"].forEach(function(w,i){ grid.appendChild(el("div","ckmh"+(i===0?" sun":i===6?" sat":""),w)); });
-  var first=new Date(Y,M-1,1).getDay();
-  for(var i=0;i<first;i++) grid.appendChild(el("div","ckmd blank"));
-  for(var day=1;day<=last;day++){ (function(day){
-    var wd=(first+day-1)%7, its=ev[day]||[], c=el("div","ckmd"+(day===D?" today":"")+(its.length?"":" empty")+(wd===0?" sun":wd===6?" sat":"")+(day<D?" ckh-past":""));
-    var dn=el("div","ckmn",day+"일"); dn.appendChild(el("span","w"," ("+"일월화수목금토"[wd]+")")); c.appendChild(dn);
-    its.forEach(function(u){ var b=el("button","ckme "+(u.e?"my":"cal")+(!u.e&&day>=D&&day-D<=7?" ckh-hot":"")); b.type="button";
-      if(u.e){ b.appendChild(el("span","tag","내 일정")); b.appendChild(document.createTextNode(u.e.t)); b.onclick=gm.onclick; }
-      else { b.textContent=u.x.t; b.title=u.x.cat+" · "+(u.x.w||u.x.dl); b.onclick=function(){ ckCalGo(u.x); }; }
-      c.appendChild(b); });
-    grid.appendChild(c); })(day); }
-  ru.appendChild(grid); w.appendChild(ru);
+  /* 월간 달력을 이 화면 안에 그대로(달 넘기기·내 일정 추가·끌어 옮기기·진행 업무 예정일) — 12-14 사용자 요청으로 합침 */
+  var mb=el("section","ckh-mon"); w.appendChild(mb);
+  try{ if(!localStorage.getItem("kbg.montour")) localStorage.setItem("kbg.montour","1"); }catch(e){}   /* 첫 화면에서 달력 사용법이 저절로 뜨지 않게(달력 줄 '사용법'으로 볼 수 있음) */
+  ckMon.box=mb; ckMon();
   var cols=el("div","ckh-cols"), lc=el("div","ckh-l"), rc=el("div","ckh-r");
   function box(h,sub,fill,act){ var s=el("section","ckh-box"), hh=el("h3",null,h); if(sub) hh.appendChild(el("small",null,sub)); if(act) hh.appendChild(act); s.appendChild(hh); fill(s); return s; }
   var wkEnd=new Date(today.getTime()+6*864e5);
@@ -2481,7 +2466,7 @@ function ckToolMark(){ var cur=CK.mode==="tool"?(TKALIAS[CK.tool]||CK.tool):"", 
 window.ckOpenTool=function(k){ if(!CKL.length){ setTimeout(function(){ window.ckOpenTool(k); },150); return; } CK.mode="tool"; CK.tool=TKALIAS[k]||k; ckSave(); ckRender(); window.scrollTo(0,0); };
 window.tkShow=window.ckOpenTool;   /* 도구 안에서 다른 도구 열기(예: 본예산 → 학운위 문서) */
 /*/CKTOOL*/
-function ckRender(){ if(!CKL.length) return; ckHist(); document.body.classList.toggle("ckasking",CK.mode==="ask"); var sp=document.querySelector("#v-chk .split"); if(sp) sp.classList.toggle("ckcalmode",CK.mode==="home"||CK.mode==="cal"||CK.mode==="mon"||CK.mode==="ask"||CK.mode==="gian"||CK.mode==="tool"); ckSide(); if(CK.mode==="home") ckHome(); else if(CK.mode==="cal") ckCal(); else if(CK.mode==="mon") ckMon(); else if(CK.mode==="ask") ckAsk(); else if(CK.mode==="gian") ckGian(); else if(CK.mode==="tool") ckTool(); else ckMain(); ckCats(); ckToolMark(); if(window.ckV2) window.ckV2(CK.mode); }
+function ckRender(){ if(!CKL.length) return; ckHist(); document.body.classList.toggle("ckasking",CK.mode==="ask"); var sp=document.querySelector("#v-chk .split"); if(sp) sp.classList.toggle("ckcalmode",CK.mode==="home"||CK.mode==="cal"||CK.mode==="mon"||CK.mode==="ask"||CK.mode==="gian"||CK.mode==="tool"); ckSide(); if(CK.mode==="mon") CK.mode="home"; if(CK.mode==="home") ckHome(); else if(CK.mode==="cal") ckCal(); else if(CK.mode==="mon") ckMon(); else if(CK.mode==="ask") ckAsk(); else if(CK.mode==="gian") ckGian(); else if(CK.mode==="tool") ckTool(); else ckMain(); ckCats(); ckToolMark(); if(window.ckV2) window.ckV2(CK.mode); }
 /* 업무 메뉴 3단: [연간 달력][행정][교무] → (마우스를 올리면) 분야 리본 → (분야에 올리면) 업무 목록. 모바일은 누르면 열고 다시 누르면 닫기.
    교무 분야는 경남교육청 학교업무 도움자료(중고등학교) 분류를 따른다 */
 var CKGROUPS=[["행정",["회계","계약","급여","인사","학운위","행정","시설","물품·재산","급식","기록물","신설학교"]],["교무",["담임업무","교무","교육과정·평가","연구","정보","과학·수학","인성","체육·안전","교감업무","돌봄·방과후","안전·보건","특수교육과정","개별화교육","특수 학적","관련서비스","지원센터","대회·행사","교무행정"]]];
@@ -3342,7 +3327,7 @@ return { render:function(d){ if(!root) build(); d.appendChild(root); var ta=root
 })();
 function ckAsk(){ var d=$("#ckdetail"); d.textContent=""; d.appendChild(el("div","ckcap")); CKQA.render(d); }   /* ckcap: 스크롤해도 흰 카드 윗변이 메뉴 아래에 그대로 보이게 덮는 띠 */
 function ckMon(){
-  var d=$("#ckdetail"); d.textContent="";
+  var d=ckMon.box||$("#ckdetail"); d.textContent="";
   var today=ckToday(), ym=CK.mon||today.slice(0,7), Y=+ym.slice(0,4), M=+ym.slice(5,7);
   var withCal=CK.monCal!==false;
   d.appendChild(el("h2",null,"월간 달력"));
@@ -3585,7 +3570,7 @@ function ckMonTour(){   /* 월간 달력 안내 — 처음 열 때 1회, '사용
 function ckTour(S0,sk){
   var S=(S0||[
     ["#cklvbtn","학교급 고르기","먼저 학교급을 골라요. 교무업무 메뉴와 달력이 고른 학교급에 맞게 바뀌어요."],
-    [".ckv2home, .cktabs [data-k=home]","이번 달","처음 화면이에요. 이번 달 달력과 이번 주 할 일, 바로 쓰는 도구를 한눈에 봐요."],
+    [".ckv2home, .cktabs [data-k=home]","이번 달","처음 화면이에요. 달력에서 진행 중인 업무 예정일과 연간 일정을 보고, 일정을 끌어 날짜를 옮기거나 내 일정을 넣어요."],
     ['[data-cat="__cal"]',"연간 달력","한 해 일정과 30일 안에 오는 마감을 봐요."],
     ['[data-cat="__mon"]',"월간 달력","진행 중인 업무의 예정일과 연간 일정을 한 달 달력으로 봐요. 일정을 끌어서 날짜를 옮길 수 있어요."],
     ['[data-grp="행정"]',"행정업무","누르면 회계·계약·급여·인사 같은 분야가 펼쳐지고, 다시 누르면 접혀요. 분야를 고르면 업무 목록이 나와요."],
@@ -3819,6 +3804,11 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 }
 
 
+/* 월간 달력은 이번 달에 합침 */
+#ckcats [data-cat="__mon"]{display:none!important}
+.ckh-mon>h2,.ckh-mon>.note{display:none}
+.ckh-mon{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin:18px 0 24px}
+.ckh-mon .ckmonnav{margin-top:0}
 /* ── 3단계: 화면별 다듬기 ── */
 /* 분야 칩: 색 상자 대신 흰 바탕 + 색 점 */
 :root:root .ckcalcat .pill.ckcg,:root:root .ckcalcat .pill.ckcg[aria-pressed]{background:var(--surface);border:1px solid var(--line);color:var(--ink-2);font-weight:500;border-radius:999px;padding:4px 11px 4px 9px;display:inline-flex;align-items:center;gap:6px}

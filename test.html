@@ -2167,7 +2167,7 @@ function ckHome(){
   var hd=el("div","ckh-hd"); hd.appendChild(el("h2",null,M+"월 "+D+"일 "+"일월화수목금토"[now.getDay()]+"요일"));
   var sm=el("p",null); sm.appendChild(document.createTextNode("이번 주 마감 ")); sm.appendChild(el("b",null,week.length+"건")); sm.appendChild(document.createTextNode(", 이번 달 남은 일 "+(rest.length+loose.length)+"건")); hd.appendChild(sm); w.appendChild(hd);
   /* 월간 달력을 이 화면 안에 그대로(달 넘기기·내 일정 추가·끌어 옮기기·진행 업무 예정일) — 12-14 사용자 요청으로 합침 */
-  var mb=el("section","ckh-mon"); w.appendChild(mb);
+  var lay=el("div","ckh-lay"), lcol=el("div","ckh-main"), mb=el("section","ckh-mon"); lcol.appendChild(mb); lay.appendChild(lcol); w.appendChild(lay);
   try{ if(!localStorage.getItem("kbg.montour")) localStorage.setItem("kbg.montour","1"); }catch(e){}   /* 첫 화면에서 달력 사용법이 저절로 뜨지 않게(달력 줄 '사용법'으로 볼 수 있음) */
   ckMon.box=mb; ckMon();
   var cols=el("div","ckh-cols"), lc=el("div","ckh-l"), rc=el("div","ckh-r");
@@ -2197,7 +2197,7 @@ function ckHome(){
   rc.appendChild(box("자주 찾는 업무",null,function(s){
     if(!fv.length){ s.appendChild(el("p","note","업무 화면의 별 단추를 누르면 여기에 모여요.")); return; }
     var ch=el("div","ckh-chips"); fv.forEach(function(id){ var b=el("button","ckh-chip",CKBY[id].title); b.type="button"; b.onclick=function(){ CK.pv=id; CK.cur=""; CK.mode="flow"; ckSave(); ckRender(); window.scrollTo(0,0); }; ch.appendChild(b); }); s.appendChild(ch); }));
-  cols.appendChild(lc); cols.appendChild(rc); w.appendChild(cols); d.appendChild(w);
+  lcol.appendChild(lc); lay.appendChild(rc); d.appendChild(w);
 }
 window.ckMode=function(){ return CK.mode; };
 window.ckGoHome=function(){ CK.mode="home"; ckSave(); ckRender(); window.scrollTo(0,0); };
@@ -3853,6 +3853,15 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckmadd:not([hidden]) label{flex:0 0 100%;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .ckmadd:not([hidden]) label input{width:100%;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ckmadd:not([hidden]) button{flex:1}
+/* 이번 달 배치: 왼쪽(달력 + 아래 이번 주·이번 달 나란히), 오른쪽(하던 업무·도구·자주 찾는 업무) */
+.ckh-lay{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start;margin-top:18px}
+.ckh-main{min-width:0}
+.ckh-main .ckh-mon{margin:0 0 20px}
+.ckh-l{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.ckh-l .ckh-box{margin-bottom:0}
+.ckh-r .ckh-box{margin-bottom:16px}
+@media (max-width:1279px){ .ckh-lay{grid-template-columns:1fr} }
+@media (max-width:860px){ .ckh-l{grid-template-columns:1fr} }
 /* 월간 달력은 이번 달에 합침 */
 #ckcats [data-cat="__mon"]{display:none!important}
 .ckh-mon>h2,.ckh-mon>.note{display:none}

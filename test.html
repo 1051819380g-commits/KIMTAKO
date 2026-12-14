@@ -2220,7 +2220,13 @@ function ckAside(){
     var ks=Object.keys(cnt).map(Number).sort(function(a,b){ return a-b; });
     ks.forEach(function(k){ var dt=el("details","ckau-it"); dt.dataset.k=k; var sm=el("summary",null); sm.appendChild(el("span","ckau-k",(k+1)+"단계"));
       sm.appendChild(el("b",null,(t.steps[k]||{}).n||"")); sm.appendChild(el("span","ckau-n",cnt[k]+"건")); dt.appendChild(sm);
-      AU.filter(function(a){ return a.k===k; }).forEach(function(a){ var it=el("div","ckau-c"); it.appendChild(el("b",null,a.t)); it.appendChild(el("p",null,a.s)); it.appendChild(el("small",null,(a.lv?a.lv+" · ":"")+a.doc)); dt.appendChild(it); });
+      AU.filter(function(a){ return a.k===k; }).forEach(function(a){ var it=el("div","ckau-c"); it.appendChild(el("b",null,a.t));
+        var m=/^(.+?요(?:\([^)]*\))?\.)\s+(.+)$/.exec(a.s);
+        if(m){ var p1=el("p","ckau-bad"), p2=el("p","ckau-do"); p1.appendChild(el("span","ckau-tag","문제")); p1.appendChild(document.createTextNode(m[1])); p2.appendChild(el("span","ckau-tag","이렇게")); p2.appendChild(document.createTextNode(m[2])); it.appendChild(p1); it.appendChild(p2); }
+        else it.appendChild(el("p",null,a.s));
+        var mt=el("div","ckau-meta"); if(a.lv) a.lv.split(/[,·]\s*|\s*및\s*/).filter(Boolean).slice(0,3).forEach(function(x){ mt.appendChild(el("span","ckau-lv",x.trim())); });
+        mt.appendChild(el("span","ckau-src",String(a.doc||"").replace(/^경남\s*/,"").replace(/학교 감사 주요 지적사례집\((\d+)\)/,"감사 지적사례집 $1").replace(/고등학교/g,"고").replace(/중학교/g,"중").replace(/초등학교/g,"초").replace(/\s*종합감사 결과/,"").replace(/\s*재무감사 결과\(([^)]*)\)/," 재무감사($1)")));
+        it.appendChild(mt); dt.appendChild(it); });
       s.appendChild(dt); });
     as.appendChild(s);
     main.addEventListener("click",function(e){ var nd=e.target.closest&&e.target.closest(".cknode"); if(!nd) return; var m=/(\d+)단계/.exec((nd.querySelector("small")||{}).textContent||""); if(!m) return; var k=+m[1]-1;
@@ -3892,18 +3898,26 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 @media (max-width:1279px){ #ckdetail.ckfl{grid-template-columns:1fr} }
 
 /* 감사 지적 */
-.ckau-lead{font-size:12px;color:var(--muted);margin:-4px 0 6px}
-.ckau-it{background:var(--surface-2);border:1px solid var(--line);border-radius:9px;margin-top:6px;padding:0}
-.ckau-it>summary{cursor:pointer;list-style:none;display:flex;gap:7px;align-items:baseline;padding:8px 10px;font-size:13px}
+.ckau-lead{font-size:12.5px;color:var(--muted);margin:-4px 0 10px}
+.ckau-it{background:none;border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:0}
+.ckau-it:first-of-type{border-top:0}
+.ckau-it>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;padding:11px 2px;font-size:14px}
 .ckau-it>summary::-webkit-details-marker{display:none}
-.ckau-it>summary b{font-weight:500;flex:1;min-width:0}
-.ckau-n{flex:none;font-size:11.5px;color:var(--muted)}
-.ckau-c{border-top:1px dashed var(--line);padding:8px 0 0;margin:0 0 6px}
-.ckau-c>b{display:block;padding:0 10px;font-size:12.5px;font-weight:700}
-.ckau-k{flex:none;font-size:11.5px;font-weight:700;color:var(--neg)}
-.ckau-it p{margin:2px 0 0;padding:0 10px 2px;font-size:12.5px;line-height:1.55;color:var(--ink-2)}
-.ckau-it small{display:block;padding:0 10px 8px;font-size:11px;color:var(--muted)}
-.ckau-it.hl{border-color:var(--neg);box-shadow:0 0 0 2px var(--neg-bg)}
+.ckau-it>summary::after{content:"";width:6px;height:6px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex:none;align-self:center;transition:transform .15s}
+.ckau-it[open]>summary::after{transform:rotate(45deg)}
+.ckau-it>summary b{font-weight:600;flex:1;min-width:0}
+.ckau-k{flex:none;font-size:12px;font-weight:700;color:var(--neg)}
+.ckau-n{flex:none;font-size:12px;color:var(--muted)}
+.ckau-c{background:var(--surface-2);border-radius:10px;padding:12px 13px;margin:0 0 10px;border-left:3px solid var(--neg)}
+.ckau-c>b{display:block;font-size:14px;font-weight:700;margin-bottom:8px;letter-spacing:-.02em}
+.ckau-c p{margin:0 0 7px;font-size:13.5px;line-height:1.65;color:var(--ink-2)}
+.ckau-tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.ckau-bad .ckau-tag{background:var(--neg-bg);color:var(--neg)}
+.ckau-do .ckau-tag{background:var(--pos-bg);color:var(--pos)}
+.ckau-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:9px}
+.ckau-lv{font-size:11px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 7px}
+.ckau-src{font-size:11.5px;color:var(--muted)}
+.ckau-it.hl>summary b{color:var(--neg)}
 .ckau-dot{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:var(--neg);background:var(--neg-bg);border-radius:999px;padding:0 6px;vertical-align:1px}
 @media print{.ckfl-side{display:none!important}.cktabs{display:none!important}body{padding:0!important}header{position:static!important;width:auto!important}}
 </style><script id="ckv2js">

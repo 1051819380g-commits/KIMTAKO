@@ -3697,7 +3697,10 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 #ckcats .ckdrop.open{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s ease,opacity .2s ease,height .28s ease}
 #ckcats .ckdrop>.ckrib{min-height:0;overflow:hidden}
 #ckcats .ckdrop:not(.open){border-top-color:transparent;margin-top:0}
-@media (prefers-reduced-motion:reduce){#ckcats .ckdrop{transition:none}}
+/* 작은 펼침 창(자주 찾는 업무·학교급·검색 결과)도 스르륵 */
+@keyframes ckv2pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.ckfavpop:not([hidden]),.cklvm:not([hidden]),#ckcats .ckres:not(:empty){animation:ckv2pop .2s ease}
+@media (prefers-reduced-motion:reduce){#ckcats .ckdrop,header #cktools,header #cktools .cktl{transition:none!important}.ckfavpop,.cklvm,#ckcats .ckres{animation:none!important}}
 
 /* ── 넓은 화면: 왼쪽 메뉴 ── */
 @media (min-width:1100px){
@@ -3729,12 +3732,14 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
   #ckcats .ckgrid{grid-template-columns:1fr}
   #ckcats .ckccal[data-cat="__gian"],#ckcats .ckccal[data-cat="__ask"]{order:5}
   #ckcats .ckccal[data-cat="__gian"]{margin-top:10px}
-  header #cktools{order:2;position:static!important;display:block!important;width:auto!important;transform:none!important;visibility:visible!important;height:auto!important;max-height:none!important;max-width:none!important;overflow:visible!important;padding:0!important;margin:14px 0 0;border:0!important;box-shadow:none!important;background:none!important}
+  header #cktools{order:2;position:static!important;display:grid!important;grid-template-rows:auto 1fr;transition:grid-template-rows .28s ease;width:auto!important;transform:none!important;visibility:visible!important;height:auto!important;max-height:none!important;max-width:none!important;overflow:visible!important;padding:0!important;margin:14px 0 0;border:0!important;box-shadow:none!important;background:none!important}
   header #cktools h2{padding:6px 10px;font-size:12px;cursor:pointer;display:flex;align-items:center;border-radius:8px;user-select:none}
   header #cktools h2:hover{background:var(--surface-3);color:var(--ink)}
   header #cktools h2::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 3px 3px auto;transition:transform .15s}
   header #cktools.fold h2::after{transform:rotate(-45deg);margin-bottom:0}
-  header #cktools.fold .cktl{display:none}
+  header #cktools.fold{grid-template-rows:auto 0fr}
+  header #cktools .cktl{min-height:0;overflow:hidden;transition:opacity .2s ease}
+  header #cktools.fold .cktl{opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s .28s}
   header #cktools .cktc{min-height:34px;box-shadow:none;border-color:transparent;background:none;border-radius:8px;padding:5px 10px}
   header #cktools .cktc:hover{background:var(--surface-3)}
   header #cktools .cktc.on{background:var(--surface);border-color:var(--line)}

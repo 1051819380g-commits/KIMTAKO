@@ -2216,15 +2216,15 @@ function ckAside(){
   if(AU.length){
     var cnt={}; AU.forEach(function(a){ cnt[a.k]=(cnt[a.k]||0)+1; });
     main.querySelectorAll(".cknode").forEach(function(nd){ var m=/(\d+)단계/.exec((nd.querySelector("small")||{}).textContent||""); if(!m) return; var k=+m[1]-1; if(cnt[k]&&!nd.querySelector(".ckau-dot")){ var b=el("span","ckau-dot","지적 "+cnt[k]); b.title="이 단계 감사 지적 "+cnt[k]+"건 — 오른쪽 칸에서 보기"; nd.appendChild(b); } });
-    var s=el("section","ckfl-box ckau"); s.appendChild(el("h3",null,"이 단계에서 걸린 감사 지적")); s.appendChild(el("p","ckau-lead","경남 학교 감사에서 실제로 지적된 일이에요. "+AU.length+"건"));
+    var s=el("section","ckfl-box ckau"); s.appendChild(el("h3",null,"이 단계에서 걸린 감사 지적")); s.appendChild(el("p","ckau-lead","경남 학교 감사에서 실제로 지적된 일이에요. "+AU.length+"건")); var lg=el("div","ckau-legend"); [["sv3","징계"],["sv2","경고"],["sv1","주의·시정"],["sv0","처분 미표시"]].forEach(function(x){ var g=el("span",x[0]); g.appendChild(el("i")); g.appendChild(document.createTextNode(x[1])); lg.appendChild(g); }); s.appendChild(lg);
     var ks=Object.keys(cnt).map(Number).sort(function(a,b){ return a-b; });
     ks.forEach(function(k){ var dt=el("details","ckau-it"); dt.dataset.k=k; var sm=el("summary",null); sm.appendChild(el("span","ckau-k",(k+1)+"단계"));
       sm.appendChild(el("b",null,(t.steps[k]||{}).n||"")); sm.appendChild(el("span","ckau-n",cnt[k]+"건")); dt.appendChild(sm);
-      AU.filter(function(a){ return a.k===k; }).forEach(function(a){ var it=el("div","ckau-c"); it.appendChild(el("b",null,a.t));
+      AU.filter(function(a){ return a.k===k; }).forEach(function(a){ var sv=/징계|파면|해임|정직|감봉|견책|변상/.test(a.lv||"")?3:/경고/.test(a.lv||"")?2:/주의|시정|통보|개선|권고|회수/.test(a.lv||"")?1:0; var it=el("div","ckau-c sv"+sv); it.appendChild(el("b",null,a.t));
         var m=/^(.+?요(?:\([^)]*\))?\.)\s+(.+)$/.exec(a.s);
         if(m){ var p1=el("p","ckau-bad"), p2=el("p","ckau-do"); p1.appendChild(el("span","ckau-tag","문제")); p1.appendChild(document.createTextNode(m[1])); p2.appendChild(el("span","ckau-tag","이렇게")); p2.appendChild(document.createTextNode(m[2])); it.appendChild(p1); it.appendChild(p2); }
         else it.appendChild(el("p",null,a.s));
-        var mt=el("div","ckau-meta"); if(a.lv) a.lv.split(/[,·]\s*|\s*및\s*/).filter(Boolean).slice(0,3).forEach(function(x){ mt.appendChild(el("span","ckau-lv",x.trim())); });
+        var mt=el("div","ckau-meta"); if(a.lv) a.lv.split(/,\s*|\s+및\s+/).filter(Boolean).slice(0,3).forEach(function(x){ mt.appendChild(el("span","ckau-lv",x.trim())); });
         mt.appendChild(el("span","ckau-src",String(a.doc||"").replace(/^경남\s*/,"").replace(/학교 감사 주요 지적사례집\((\d+)\)/,"감사 지적사례집 $1").replace(/고등학교/g,"고").replace(/중학교/g,"중").replace(/초등학교/g,"초").replace(/\s*종합감사 결과/,"").replace(/\s*재무감사 결과\(([^)]*)\)/," 재무감사($1)")));
         it.appendChild(mt); dt.appendChild(it); });
       s.appendChild(dt); });
@@ -3917,6 +3917,14 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckau-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:9px}
 .ckau-lv{font-size:11px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:0 7px}
 .ckau-src{display:none}
+.ckau-c.sv3{--sv:#B42318;--svbg:#FDE8E6}.ckau-c.sv2{--sv:#D9730D;--svbg:#FDF0E1}.ckau-c.sv1{--sv:#C9A227;--svbg:#FBF5DC}.ckau-c.sv0{--sv:var(--line-strong);--svbg:var(--surface)}
+.ckau-c{border-left-color:var(--sv)}
+.ckau-c .ckau-lv{background:var(--svbg);border-color:transparent;color:var(--sv);font-weight:700}
+.ckau-c.sv0 .ckau-lv{color:var(--muted)}
+.ckau-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin:-4px 0 8px}
+.ckau-legend span{display:inline-flex;align-items:center;gap:4px}
+.ckau-legend i{width:4px;height:12px;border-radius:2px;background:var(--sv)}
+.ckau-legend .sv3{--sv:#B42318}.ckau-legend .sv2{--sv:#D9730D}.ckau-legend .sv1{--sv:#C9A227}.ckau-legend .sv0{--sv:var(--line-strong)}
 .ckau-it.hl>summary b{color:var(--neg)}
 .ckau-dot{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:var(--neg);background:var(--neg-bg);border-radius:999px;padding:0 6px;vertical-align:1px}
 @media print{.ckfl-side{display:none!important}.cktabs{display:none!important}body{padding:0!important}header{position:static!important;width:auto!important}}

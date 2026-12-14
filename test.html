@@ -2160,21 +2160,25 @@ function ckHome(){
   var w=el("div","ckh");
   var hd=el("div","ckh-hd"); hd.appendChild(el("h2",null,M+"월 "+D+"일 "+"일월화수목금토"[now.getDay()]+"요일"));
   var sm=el("p",null); sm.appendChild(document.createTextNode("이번 주 마감 ")); sm.appendChild(el("b",null,week.length+"건")); sm.appendChild(document.createTextNode(", 이번 달 남은 일 "+(rest.length+loose.length)+"건")); hd.appendChild(sm); w.appendChild(hd);
-  /* 마감 자 */
-  var ru=el("section","ckh-ruler"), rh=el("div","ckh-rh"); rh.appendChild(el("span",null,M+"월 마감")); rh.appendChild(el("span",null,"점을 누르면 그 업무로 가요")); ru.appendChild(rh);
-  var days=el("div","ckh-days"); days.style.gridTemplateColumns="repeat("+last+",1fr)";
-  for(var i=1;i<=last;i++){ (function(i){
-    var wd=new Date(Y,M-1,i).getDay(), c=el("div","ckh-day"+(i<D?" past":"")+(i===D?" now":"")+(wd===0||wd===6?" we":""));
-    c.appendChild(el("span","ckh-dn",String(i)));
-    var its=cur.filter(function(u){ return u.t.getDate()===i; });
-    its.slice(0,4).forEach(function(u,k){ var x=u.x, hot=i>=D&&i-D<=7, p=el(x.ck?"button":"span","ckh-pin"+(hot?" hot":"")+(ckGrpOf(x.cat)==="교무"?" gm":""));
-      if(x.ck){ p.type="button"; p.onclick=function(){ ckCalGo(x); }; }
-      p.style.bottom=(22+k*15)+"px"; p.title=M+"/"+i+" "+x.t+" ("+x.cat+")"; p.setAttribute("aria-label",M+"월 "+i+"일 "+x.t); c.appendChild(p); });
-    if(its.length>4) c.appendChild(el("span","ckh-more","+"+(its.length-4)));
-    days.appendChild(c); })(i); }
-  ru.appendChild(days);
-  var lg=el("div","ckh-lg"); [["hot","7일 안"],["","행정"],["gm","교무"]].forEach(function(a){ var s=el("span",null); s.appendChild(el("i","ckh-pin "+a[0])); s.appendChild(document.createTextNode(a[1])); lg.appendChild(s); }); ru.appendChild(lg);
-  w.appendChild(ru);
+  /* 이번 달 달력: 월간 달력과 같은 칸 모양(일요일 시작). 연간 일정 + 내 일정, 누르면 그 업무로 */
+  var ru=el("section","ckh-cal"), rh=el("div","ckh-rh"); rh.appendChild(el("b",null,Y+"년 "+M+"월"));
+  var gm=el("button","ckh-link","월간 달력에서 일정 추가·옮기기"); gm.type="button"; gm.onclick=function(){ CK.mode="mon"; CK.mon=""; ckSave(); ckRender(); window.scrollTo(0,0); }; rh.appendChild(gm); ru.appendChild(rh);
+  var ev={}, seen={}, ym=Y+"-"+("0"+M).slice(-2)+"-";
+  cur.forEach(function(u){ var dy=u.t.getDate(), key=dy+"|"+u.x.t.replace(/[\s·・]|운영$/g,""); if(seen[key]) return; seen[key]=1; (ev[dy]=ev[dy]||[]).push(u); });
+  (CK.ev||[]).forEach(function(e){ if(e.d.indexOf(ym)===0){ var dy=+e.d.slice(8); (ev[dy]=ev[dy]||[]).unshift({e:e}); } });
+  var grid=el("div","ckmgrid ckh-grid");
+  ["일","월","화","수","목","금","토"].forEach(function(w,i){ grid.appendChild(el("div","ckmh"+(i===0?" sun":i===6?" sat":""),w)); });
+  var first=new Date(Y,M-1,1).getDay();
+  for(var i=0;i<first;i++) grid.appendChild(el("div","ckmd blank"));
+  for(var day=1;day<=last;day++){ (function(day){
+    var wd=(first+day-1)%7, its=ev[day]||[], c=el("div","ckmd"+(day===D?" today":"")+(its.length?"":" empty")+(wd===0?" sun":wd===6?" sat":"")+(day<D?" ckh-past":""));
+    var dn=el("div","ckmn",day+"일"); dn.appendChild(el("span","w"," ("+"일월화수목금토"[wd]+")")); c.appendChild(dn);
+    its.forEach(function(u){ var b=el("button","ckme "+(u.e?"my":"cal")+(!u.e&&day>=D&&day-D<=7?" ckh-hot":"")); b.type="button";
+      if(u.e){ b.appendChild(el("span","tag","내 일정")); b.appendChild(document.createTextNode(u.e.t)); b.onclick=gm.onclick; }
+      else { b.textContent=u.x.t; b.title=u.x.cat+" · "+(u.x.w||u.x.dl); b.onclick=function(){ ckCalGo(u.x); }; }
+      c.appendChild(b); });
+    grid.appendChild(c); })(day); }
+  ru.appendChild(grid); w.appendChild(ru);
   var cols=el("div","ckh-cols"), lc=el("div","ckh-l"), rc=el("div","ckh-r");
   function box(h,sub,fill,act){ var s=el("section","ckh-box"), hh=el("h3",null,h); if(sub) hh.appendChild(el("small",null,sub)); if(act) hh.appendChild(act); s.appendChild(hh); fill(s); return s; }
   var wkEnd=new Date(today.getTime()+6*864e5);
@@ -3768,24 +3772,12 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckh-hd h2{font-size:27px;font-weight:700;letter-spacing:-.035em}
 .ckh-hd p{margin:0;color:var(--muted)}
 .ckh-hd p b{color:var(--neg)}
-.ckh-ruler{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 20px 12px;margin:18px 0 24px}
-.ckh-rh{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px}
-.ckh-days{display:grid;height:96px}
-.ckh-day{position:relative;border-left:1px solid var(--surface-3)}
-.ckh-day:first-child{border-left:0}
-.ckh-day.past{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--surface-2) 5px 6px)}
-.ckh-day.now{background:var(--accent-soft)}
-.ckh-dn{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:11px;color:var(--muted)}
-.ckh-day.we .ckh-dn{color:var(--neg);opacity:.6}
-.ckh-day.now .ckh-dn{color:var(--accent-ink);font-weight:800;opacity:1}
-.ckh-pin{position:absolute;left:50%;width:11px;height:11px;padding:0;margin-left:-5.5px;border-radius:50%;border:2px solid var(--surface);background:var(--accent);box-shadow:0 0 0 1px var(--accent);cursor:pointer;display:inline-block}
-.ckh-pin.gm{background:#8A5BB0;box-shadow:0 0 0 1px #8A5BB0}
-.ckh-pin.hot{background:var(--neg);box-shadow:0 0 0 1px var(--neg)}
-.ckh-day.past .ckh-pin{opacity:.35}
-button.ckh-pin:hover,button.ckh-pin:focus-visible{transform:scale(1.35)}
-.ckh-more{position:absolute;left:0;right:0;bottom:84px;text-align:center;font-size:10px;color:var(--muted)}
-.ckh-lg{display:flex;gap:16px;margin-top:10px;font-size:12px;color:var(--muted)}
-.ckh-lg .ckh-pin{position:static;margin:0 5px 0 0;width:9px;height:9px;vertical-align:-1px;cursor:default}
+.ckh-cal{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin:18px 0 24px}
+.ckh-rh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.ckh-rh b{font-size:16px}
+.ckh-grid{margin:0}
+.ckh-grid .ckmd.ckh-past{opacity:.55}
+.ckh-grid .ckme.ckh-hot{border-color:var(--neg);color:var(--neg);background:var(--neg-bg)}
 .ckh-cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
 .ckh-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:20px}
 .ckh-box h3{font-size:16px;display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
@@ -3805,12 +3797,9 @@ button.ckh-pin:hover,button.ckh-pin:focus-visible{transform:scale(1.35)}
 .ckh-chip:hover{border-color:var(--accent);color:var(--accent-ink)}
 @media (max-width:860px){
   .ckh-hd h2{font-size:22px}
+  .ckh-grid .ckmd.ckh-past{display:none}
+  .ckh-rh{flex-wrap:wrap}
   .ckh-cols{grid-template-columns:1fr;gap:0}
-  .ckh-ruler{padding:12px 10px 10px}
-  .ckh-days{height:80px}
-  .ckh-dn{font-size:0}
-  .ckh-day:nth-child(5n+1) .ckh-dn,.ckh-day.now .ckh-dn{font-size:10px}
-  .ckh-pin{width:9px;height:9px;margin-left:-4.5px}
 }
 @media print{.cktabs{display:none!important}body{padding:0!important}header{position:static!important;width:auto!important}}
 </style><script id="ckv2js">

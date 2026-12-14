@@ -3979,7 +3979,7 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
       var r=fo.getBoundingClientRect(); fv.style.right="auto"; fv.style.left=(r.right+10)+"px"; fv.style.top=Math.max(8,Math.min(r.top,innerHeight-fv.offsetHeight-8))+"px"; }); }
   }
   var MODE="", OPENJOB=false;
-  window.ckV2=function(m){ MODE=m; try{ arrange(); tabMark(); }catch(e){} };
+  window.ckV2=function(m){ MODE=m; var dd=document.getElementById("ckdetail"); if(dd&&m!=="flow") dd.classList.remove("ckfl"); try{ arrange(); tabMark(); }catch(e){} };
   /* 학교급을 바꾸면 메뉴를 새로 만드니 그때도 정리 */
   var obs=new MutationObserver(function(){ obs.disconnect(); try{ arrange(); }catch(e){} go(); });
   function go(){ var c=document.getElementById("ckcats"), h=document.querySelector("header .hdr"); if(c) obs.observe(c,{childList:true}); if(h) obs.observe(h,{childList:true}); }

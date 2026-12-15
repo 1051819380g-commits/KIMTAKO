@@ -12,4 +12,4 @@
 - `_redirects`: 저장소 안내 파일(CLAUDE.md)이 주소로 열리지 않게 첫 화면으로 돌림.
 - `index.html`(공개판), `test.html`(시험판) 흐름도 페이지와 `tools/` — 계속 이 저장소에서 작업한다.
 - 2026-12-04부터 **공개판 도구 모음은 AI 품의(pumui)만**, 2026-12-15부터 **급여 시뮬레이터(pay)·호봉 획정·정산(hb)을 더해 셋**만 둔다(사용자 결정). test.html로 index.html을 다시 만들 때 index의 TKMETA tools를 pumui·pay·hb로 다시 줄이고, 사용법의 도구 안내 문구도 그 셋만 남긴다(mkpub.py가 함). tools/app.js는 두 판이 같이 쓰지만 TKMETA에 없는 도구는 공개판에서 열리지 않는다(달력으로 돌아감).
-- 2026-12-15 `functions/api/oil.js`(Cloudflare Pages 함수): 오피넷 시도별 평균 유가(현재) 중계. 국내여비 계산기(yb)의 '오피넷 유가 가져오기'가 `/api/oil?sido=09&prod=B027`로 부른다. 오피넷 키는 Cloudflare Pages 설정 값(비밀) `OPINET_KEY`에만 두고 저장소에 넣지 않는다. 오피넷 무료 API는 과거 날짜 유가를 주지 않는다(현재값만).
+- 2026-12-15 `functions/api/oil.js`(Cloudflare Pages 함수): 오피넷 시도별 평균 유가(현재) 중계. 국내여비 계산기(yb)의 '오피넷 유가 가져오기'가 `/api/oil?sido=09&prod=B027`로 부른다. 오피넷 키는 Cloudflare Pages 설정 값(비밀) `OPINET_KEY`에만 두고 저장소에 넣지 않는다. 오피넷 무료 API는 과거 날짜 유가를 주지 않는다(현재값만). 키는 `code=`로 보내야 값이 온다(문서의 `certkey=`만으로는 빈 결과).

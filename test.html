@@ -2518,7 +2518,7 @@ function ckToolMark(){ var cur=CK.mode==="tool"?(TKALIAS[CK.tool]||CK.tool):"", 
 window.ckOpenTool=function(k){ if(!CKL.length){ setTimeout(function(){ window.ckOpenTool(k); },150); return; } CK.mode="tool"; CK.tool=TKALIAS[k]||k; ckSave(); ckRender(); window.scrollTo(0,0); };
 window.tkShow=window.ckOpenTool;   /* 도구 안에서 다른 도구 열기(예: 본예산 → 학운위 문서) */
 /*/CKTOOL*/
-function ckRender(){ if(!CKL.length) return; ckHist(); document.body.classList.toggle("ckasking",CK.mode==="ask"); var sp=document.querySelector("#v-chk .split"); if(sp) sp.classList.toggle("ckcalmode",CK.mode==="home"||CK.mode==="cal"||CK.mode==="mon"||CK.mode==="ask"||CK.mode==="gian"||CK.mode==="tool"); ckSide(); if(CK.mode==="mon") CK.mode="home"; if(CK.mode==="home") ckHome(); else if(CK.mode==="cal") ckCal(); else if(CK.mode==="mon") ckMon(); else if(CK.mode==="ask") ckAsk(); else if(CK.mode==="gian") ckGian(); else if(CK.mode==="tool") ckTool(); else { ckMain(); ckAside(); } ckCats(); ckToolMark(); if(window.ckV2) window.ckV2(CK.mode); }
+function ckRender(){ if(!CKL.length) return; ckHist(); document.body.classList.toggle("ckasking",CK.mode==="ask"); var sp=document.querySelector("#v-chk .split"); if(sp) sp.classList.toggle("ckcalmode",CK.mode==="home"||CK.mode==="cal"||CK.mode==="mon"||CK.mode==="ask"||CK.mode==="gian"||CK.mode==="tool"); ckSide(); if(CK.mode==="mon") CK.mode="home"; if(CK.mode==="home") ckHome(); else if(CK.mode==="cal") ckCal(); else if(CK.mode==="mon") ckMon(); else if(CK.mode==="ask") ckAsk(); else if(CK.mode==="gian") ckGian(); else if(CK.mode==="tool") ckTool(); else { ckMain(); ckAside(); } ckCats(); ckToolMark(); if(window.ckV2) window.ckV2(CK.mode,CK.mode+"|"+(CK.pv||"")+"|"+(CK.cur||"")); }
 /* 업무 메뉴 3단: [연간 달력][행정][교무] → (마우스를 올리면) 분야 리본 → (분야에 올리면) 업무 목록. 모바일은 누르면 열고 다시 누르면 닫기.
    교무 분야는 경남교육청 학교업무 도움자료(중고등학교) 분류를 따른다 */
 var CKGROUPS=[["행정",["회계","계약","급여","인사","학운위","행정","시설","물품·재산","급식","기록물","신설학교"]],["교무",["담임업무","교무","교육과정·평가","연구","정보","과학·수학","인성","체육·안전","교감업무","돌봄·방과후","안전·보건","특수교육과정","개별화교육","특수 학적","관련서비스","지원센터","대회·행사","교무행정"]]];
@@ -3447,7 +3447,7 @@ function ckMon(){
     calm.forEach(function(o){ var b=chip(o); b.insertBefore(el("span","ckcg c"+CKCATS.indexOf(o.x.cat),o.x.cat),b.firstChild); cw.appendChild(b); });
     cm.appendChild(cms); cm.appendChild(cw); d.appendChild(cm); }
   /* 달력 칸 (일요일 시작) */
-  var grid=el("div","ckmgrid");
+  var grid=el("div","ckmgrid"); if(ckMon.lm&&ckMon.lm!==ym) grid.classList.add("ckv2mon"); ckMon.lm=ym;   /* 12-15 달 넘길 때 */
   ["일","월","화","수","목","금","토"].forEach(function(w,i){ grid.appendChild(el("div","ckmh"+(i===0?" sun":i===6?" sat":""),w)); });
   var first=new Date(Y,M-1,1).getDay(), days=new Date(Y,M,0).getDate();
   for(var i=0;i<first;i++) grid.appendChild(el("div","ckmd blank"));
@@ -3773,6 +3773,8 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
   #ckcats .ckrib .ckc[aria-expanded="true"]{box-shadow:inset 3px 0 0 var(--accent);background:var(--surface)}
   #ckcats .ckpanel{position:fixed;left:var(--side);top:0;bottom:0;right:auto;width:min(288px,calc(100vw - var(--side) - 40px));max-height:none;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:12px 0 28px -18px rgba(26,36,51,.35);padding:0 12px}
   #ckcats .ckpanel.open{max-height:none;padding:16px 12px}
+  #ckcats .ckpanel{transform:translateX(-10px);transition:opacity .18s ease,transform .24s ease,visibility 0s .24s}
+  #ckcats .ckpanel.open{transform:none;transition:opacity .18s ease,transform .24s ease}
   #ckcats .ckpanel .ckitem{padding:7px 9px;font-size:13px;line-height:1.4}
   #ckcats .ckgrid{grid-template-columns:1fr}
   #ckcats .ckccal[data-cat="__gian"],#ckcats .ckccal[data-cat="__ask"]{order:5}
@@ -3863,6 +3865,16 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 /* 이번 달 '+ 일정 추가'를 작은 팝업으로 */
 .ckmadd:not([hidden]){position:fixed!important;left:50%;top:28%;transform:translate(-50%,-28%);z-index:1500;width:min(420px,92vw);margin:0!important;background:var(--surface)!important;border:1px solid var(--line)!important;border-radius:14px!important;padding:18px 18px 16px!important;box-shadow:0 0 0 100vmax rgba(15,23,42,.38),0 20px 50px rgba(0,0,0,.3)!important;display:flex!important;flex-wrap:wrap;gap:10px;align-items:flex-end;animation:ckv2fade .16s ease}
 @keyframes ckv2fade{from{opacity:0}to{opacity:1}}
+/* 12-15 동작 애니메이션: 화면 바뀜·다른 탭 화면·달 넘기기·접는 칸 */
+@keyframes ckv2rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#ckdetail.ckv2sw{animation:ckv2rise .26s ease}
+.view.on{animation:ckv2rise .26s ease}
+.ckmgrid.ckv2mon{animation:ckv2fade .22s ease}
+:root{interpolate-size:allow-keywords}
+details::details-content{block-size:0;overflow:hidden;transition:block-size .26s ease,content-visibility .26s allow-discrete}
+details[open]::details-content{block-size:auto}
+details[open]>:not(summary){animation:ckv2fade .22s ease}
+@media (prefers-reduced-motion:reduce){ #ckdetail.ckv2sw,.view.on,.ckmgrid.ckv2mon,details[open]>:not(summary){animation:none} details::details-content{transition:none} #ckcats .ckpanel{transition:none;transform:none} }
 .ckmadd:not([hidden]) .ckmaddh{flex:0 0 100%;font-size:16px}
 .ckmadd:not([hidden]) label{flex:0 0 100%;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .ckmadd:not([hidden]) label input{width:100%;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink)}
@@ -4028,7 +4040,10 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
       var r=fo.getBoundingClientRect(); fv.style.right="auto"; fv.style.left=(r.right+10)+"px"; fv.style.top=Math.max(8,Math.min(r.top,innerHeight-fv.offsetHeight-8))+"px"; }); }
   }
   var MODE="", OPENJOB=false;
-  window.ckV2=function(m){ MODE=m; var dd=document.getElementById("ckdetail"); if(dd&&m!=="flow") dd.classList.remove("ckfl"); try{ arrange(); tabMark(); }catch(e){} };
+  var LASTK=null, RM=matchMedia("(prefers-reduced-motion:reduce)");
+  window.ckV2=function(m,k){ MODE=m; var dd=document.getElementById("ckdetail"); if(dd&&m!=="flow") dd.classList.remove("ckfl");
+    /* 12-15 화면이 바뀔 때만(같은 화면 다시 그리기는 빼고) 살짝 떠오르며 나타남 */
+    if(dd&&LASTK!==null&&k!==LASTK&&!RM.matches){ dd.classList.remove("ckv2sw"); void dd.offsetWidth; dd.classList.add("ckv2sw"); } LASTK=k; try{ arrange(); tabMark(); }catch(e){} };
   /* 학교급을 바꾸면 메뉴를 새로 만드니 그때도 정리 */
   var obs=new MutationObserver(function(){ obs.disconnect(); try{ arrange(); }catch(e){} go(); });
   function go(){ var c=document.getElementById("ckcats"), h=document.querySelector("header .hdr"); if(c) obs.observe(c,{childList:true}); if(h) obs.observe(h,{childList:true}); }

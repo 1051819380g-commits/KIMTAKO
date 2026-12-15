@@ -45,6 +45,7 @@
 | `native/pri.js` | 본예산 편성 | `parts/pri_ui.js` 고친 뒤 `python3 make_pri.py` (자료: `src/pri.html`, 붙임은 `prifiles/`로 풀림) |
 | `native/sg.js` | 송금내역서 생성기 | `make_sg.py`의 `JSFIX`·`BODYFIX`에 고칠 곳 추가 후 `python3 make_sg.py` (원본: `src/sg.html`) |
 | `native/tb.js` | 교과서 선정 | `parts/tb_ui.js`, `parts/tb_src.json` 고친 뒤 `python3 make_tb.py` |
+| `native/pay.js` | 급여 시뮬레이터(학교급여시뮬레이터 앱의 한 달 급여명세·1년 급여대장·퇴직급여) | `parts/pay_markup.html`·`parts/pay.css` 고친 뒤 `python3 -I make_pay.py` (엔진: `src/pay/app.js` 원본 그대로, 매년 요율·봉급표는 `src/pay/rates-config.json`) |
 | `native/bus.js` | 통학차량 노선도(Tmap 지도·길찾기, 키는 사용자 발급 브라우저용 키라 파일에 그대로 둠) | 직접 |
 | `make_sg_native.py`, `parts/sg_ui.js` | 쓰지 않는 예전 송금내역서 화면 | — |
 | `gbfiles/`, `tbfiles/`, `prifiles/` | 내려받기 서식·자료 | 그대로 복사됨 |

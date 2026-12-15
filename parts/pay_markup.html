@@ -1,0 +1,316 @@
+<!-- 급여 시뮬레이터 화면(도구 모음 방식). 원본 입력 칸의 id·name·value·이벤트는 그대로 두고 짜임과 문구만 바꿈.
+     on*="함수(" 는 make_pay.py가 on*="TKPAYF.함수(" 로 바꾼다. -->
+<div class="cv-hero">
+  <div>
+    <p>사무직원·교원·교육공무직의 한 달 급여명세, 1년 급여대장, 퇴직급여를 미리 계산해요. 세 화면은 입력값을 서로 이어 받아요.</p>
+  </div>
+</div>
+<div class="tkp-tabs" role="tablist">
+  <button type="button" class="tab-button active" data-tab="monthlyTab" role="tab">한 달 급여명세</button>
+  <button type="button" class="tab-button" data-tab="yearlyTab" role="tab">1년 급여대장</button>
+  <button type="button" class="tab-button" data-tab="pensionTab" role="tab">퇴직급여</button>
+</div>
+
+<!-- 한 달 급여명세 -->
+<div id="monthlyTab" class="tab-content active">
+  <div class="tkp-grid">
+    <div class="tkp-in">
+      <section class="cv-q">
+        <h4><span class="qn">1</span>누구의 급여인가요? <span class="status-badge" id="badgeDisplay">사무직원</span></h4>
+        <input type="hidden" id="empType" value="staff">
+        <div class="job-type-tabs">
+          <button type="button" class="job-type-btn active" data-type="staff" onclick="selectEmpType('staff')"><b>사무직원</b><small>일반직 봉급표 9~5급 · 사학연금</small></button>
+          <button type="button" class="job-type-btn" data-type="teacher" onclick="selectEmpType('teacher')"><b>교원</b><small>교원 봉급표 1~40호봉 · 사학연금</small></button>
+          <button type="button" class="job-type-btn" data-type="public" onclick="selectEmpType('public')"><b>교육공무직</b><small>직종별 기본급 · 국민연금</small></button>
+        </div>
+        <div id="jobTitleSection" class="form-group" style="display:none;">
+          <label for="jobTitle">세부 직종</label>
+          <select id="jobTitle" class="form-control" onchange="onRuleChange()"></select>
+        </div>
+      </section>
+
+      <section class="cv-q">
+        <h4><span class="qn">2</span>직급·호봉과 근속</h4>
+        <div id="hobongSection" class="form-row">
+          <div class="form-group" id="gradeGroup">
+            <label for="userGrade">직급</label>
+            <select id="userGrade" class="form-control" onchange="onRuleChange()">
+              <option value="9" selected>9급 (서기보)</option>
+              <option value="8">8급 (서기)</option>
+              <option value="7">7급 (주무관)</option>
+              <option value="6">6급 (주사보)</option>
+              <option value="5">5급 (주사)</option>
+            </select>
+          </div>
+          <div class="form-group" id="hobongGroup">
+            <label for="userHobong">호봉</label>
+            <select id="userHobong" class="form-control" onchange="onRuleChange()"></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>입사일 ~ 근속연수 기준일</label>
+          <div class="tkp-dates">
+            <input type="date" id="hireDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); onWorkYearsDateChange()">
+            <span>~</span>
+            <input type="date" id="tenureAsOfDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); onWorkYearsDateChange()" disabled>
+          </div>
+          <label class="allowance-label tkp-chk"><input type="checkbox" id="chkRetireScheduled" onchange="toggleRetireScheduled('tab1')"> 퇴사 예정이거나 계약 종료일이 정해졌어요 (체크하면 기준일을 직접 넣어요. 안 하면 오늘 기준)</label>
+        </div>
+        <div class="allowance-row">
+          <label class="allowance-label"><input type="checkbox" id="chkMilitary" onchange="toggleMilitary('tab1')"> 군 복무 경력 가산</label>
+          <div class="allowance-input-wrap"><input type="number" id="militaryMonths" class="allowance-input" value="24" min="0" step="1" oninput="onMilitaryMonthsChange('tab1')" disabled> 개월</div>
+        </div>
+        <div class="form-group">
+          <label for="workYears">근속연수 (년, 자동 계산)</label>
+          <input type="number" id="workYears" class="form-control tkp-ro" value="3" readonly>
+          <p class="tkp-hint">호봉·정근수당 등에 써요. 군 경력 가산을 켜면 함께 더해요. 퇴직금·퇴직급여에는 군 경력 가산을 넣지 않아요.</p>
+        </div>
+        <div class="form-group">
+          <label class="allowance-label tkp-chk"><input type="checkbox" id="chkBosuWolaek" onchange="toggleBosuWolaek()"> 4대보험 보수월액을 직접 넣어요 (안 하면 그달 급여 총액으로 계산)</label>
+          <input type="number" id="valBosuWolaek" class="form-control" value="0" min="0" oninput="calculate(); calcYearly();" disabled placeholder="보수월액(원)">
+        </div>
+      </section>
+
+      <section class="cv-q">
+        <h4><span class="qn">3</span>받는 수당</h4>
+        <p class="tkp-hint">체크한 수당만 급여명세에 들어가요. 금액은 직접 고쳐 쓸 수 있어요.</p>
+        <div class="allowance-group" id="allowanceContainer"></div>
+      </section>
+
+      <section class="cv-q">
+        <h4><span class="qn">4</span>공제 <button type="button" class="btn tkp-add" onclick="addCustomDeduct()">+ 공제 항목 추가</button></h4>
+        <div class="allowance-group">
+          <div class="allowance-row">
+            <label class="allowance-label"><input type="checkbox" id="chkGongjehoe" onchange="calculate(); calcYearly();"> 교직원공제회비</label>
+            <div class="allowance-input-wrap"><input type="number" id="valGongjehoe" class="allowance-input" value="0" oninput="calculate(); calcYearly();"> 원</div>
+          </div>
+          <div class="allowance-row">
+            <label class="allowance-label"><input type="checkbox" id="chkSikdae" checked onchange="calculate(); calcYearly();"> 식대 공제</label>
+            <div class="allowance-input-wrap"><input type="number" id="valSikdae" class="allowance-input" value="78600" oninput="calculate(); calcYearly();"> 원</div>
+          </div>
+          <div class="allowance-row">
+            <label class="allowance-label"><input type="checkbox" id="chkMilitaryRetroPension" onchange="calculate(); calcYearly();"> 사학연금 군 복무기간 소급 (2번의 군 경력 개월 수를 씀)</label>
+            <div class="allowance-input-wrap"><input type="number" id="valMilitaryRetroPension" class="allowance-input" value="0" readonly> 원</div>
+          </div>
+          <div id="customDeductContainer"></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="tkp-out">
+      <div class="stub-card">
+        <div class="stub-header">
+          <div class="stub-title">급여 지급 내역서</div>
+          <div class="stub-info-grid">
+            <div>신분 <span id="stubEmpTypeText">사무직원 (사학연금)</span></div>
+            <div>직급·호봉·직종 <span id="stubGradeHobong">9급 10호봉</span></div>
+          </div>
+        </div>
+        <div class="net-pay-card">
+          <span>예상 실수령액</span>
+          <div class="value" id="netPay">0 원</div>
+        </div>
+        <div class="tables-container">
+          <div class="stub-table"><table><thead><tr><th colspan="2">지급</th></tr></thead><tbody id="payList"></tbody></table></div>
+          <div class="stub-table"><table><thead><tr><th colspan="2">세금</th></tr></thead><tbody id="taxList"></tbody></table></div>
+          <div class="stub-table"><table><thead><tr><th colspan="2">공제</th></tr></thead><tbody id="deductList"></tbody></table></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 1년 급여대장 -->
+<div id="yearlyTab" class="tab-content">
+  <p class="tkp-hint tkp-lead">한 달 급여명세의 신분·호봉·수당·공제를 그대로 받아 1월~12월로 펼쳐요. 여기서 바꾼 값도 한 달 급여명세에 이어져요.</p>
+  <div class="tkp-cols">
+    <section class="cv-q">
+      <h4><span class="qn">1</span>신분과 호봉</h4>
+      <div class="job-type-tabs">
+        <button type="button" class="job-type-btn active" data-type="staff" onclick="selectEmpType('staff')"><b>사무직원</b></button>
+        <button type="button" class="job-type-btn" data-type="teacher" onclick="selectEmpType('teacher')"><b>교원</b></button>
+        <button type="button" class="job-type-btn" data-type="public" onclick="selectEmpType('public')"><b>교육공무직</b></button>
+      </div>
+      <div class="form-group" id="yJobTitleGroup" style="display:none;">
+        <label>세부 직종</label>
+        <select id="yJobTitle" class="form-control" onchange="syncJobTitleFromYearly()"></select>
+      </div>
+      <div class="form-row">
+        <div class="form-group" id="yHobongGroup">
+          <label>1월 기준 호봉</label>
+          <select id="yStartHobong" class="form-control" onchange="calcYearly()"></select>
+        </div>
+        <div class="form-group" id="yPromoteGroup">
+          <label>승급월</label>
+          <select id="yPromoteMonth" class="form-control" onchange="calcYearly()"></select>
+        </div>
+        <div class="form-group" id="yGeunsokPromoteGroup" style="display:none;">
+          <label>근속수당 재산정월</label>
+          <select id="yGeunsokPromoteMonth" class="form-control" onchange="calcYearly()"></select>
+          <p class="tkp-hint">교육공무직은 호봉 대신 근속 1년마다 근속수당이 오르는 방식이에요. 보통 3월(회계연도 시작)에 다시 매겨요.</p>
+        </div>
+        <div class="form-group" id="yLeaveGroup">
+          <label id="yLeaveLabel">미사용 연가일수 (12월 정산, 20일 상한)</label>
+          <input type="number" id="unusedLeaveDays" class="form-control" value="5" min="0" max="20" oninput="calcYearly()">
+        </div>
+      </div>
+    </section>
+
+    <section class="cv-q">
+      <h4><span class="qn">2</span>근속</h4>
+      <div class="form-group">
+        <label>입사일 ~ 근속연수 기준일</label>
+        <div class="tkp-dates">
+          <input type="date" id="yHireDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); syncTenureDatesFromYearly()">
+          <span>~</span>
+          <input type="date" id="yTenureAsOfDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); syncTenureDatesFromYearly()" disabled>
+        </div>
+        <label class="allowance-label tkp-chk"><input type="checkbox" id="yChkRetireScheduled" onchange="toggleRetireScheduled('tab2')"> 퇴사 예정이거나 계약 종료일이 정해졌어요</label>
+      </div>
+      <div class="allowance-row">
+        <label class="allowance-label"><input type="checkbox" id="yChkMilitary" onchange="toggleMilitary('tab2')"> 군 복무 경력 가산</label>
+        <div class="allowance-input-wrap"><input type="number" id="yMilitaryMonths" class="allowance-input" value="24" min="0" step="1" oninput="onMilitaryMonthsChange('tab2')" disabled> 개월</div>
+      </div>
+      <div class="form-group">
+        <label for="yWorkYears">근속연수 (년, 자동 계산)</label>
+        <input type="number" id="yWorkYears" class="form-control tkp-ro" value="3" readonly>
+      </div>
+    </section>
+
+    <section class="cv-q">
+      <h4><span class="qn">3</span>보는 방식</h4>
+      <label class="allowance-label tkp-chk"><input type="checkbox" id="chkSchoolYear" checked onchange="calcYearly()"> 학사연도(3월~다음 해 2월) 순서로 보기</label>
+      <p class="tkp-hint">끄면 1월~12월 순서예요. 계산 결과는 같고 칸 순서만 바뀌어요.</p>
+      <label class="allowance-label tkp-chk"><input type="checkbox" id="chkMidEntry" onchange="toggleMidEntry()"> 중도 입사 (입사한 달은 날짜로 나누고, 그 전 달은 0원)</label>
+      <div class="form-group" id="midEntryDateGroup" style="display:none;">
+        <input type="date" id="midEntryDate" class="form-control" value="2026-03-15" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); calcYearly()">
+      </div>
+    </section>
+
+    <section class="cv-q" id="advancedTenureGroup">
+      <h4><span class="qn">4</span>휴직·직위해제·징계 <small>사무직원·교원만</small></h4>
+      <label class="allowance-label tkp-chk"><input type="checkbox" id="chkAdvancedTenure" onchange="toggleAdvancedTenure()"> 이 기간을 반영해요 (해당 달 봉급·수당을 지급률대로 줄임)</label>
+      <div id="advancedTenureWrap" style="display:none;">
+        <p class="tkp-hint">봉급·정근수당·정근수당 가산금·가족수당·정액급식비·직급보조비·명절휴가비 등을 유형별 지급률로 줄이거나 안 줘요. 경과 1년 이하·1~2년·2년 초과에 따라 지급률이 달라져요. 공무상 질병·부상 휴직, 육아휴직 첫 1년처럼 근무연수에 넣는 사유는 빼지 않아요. 실제 규정은 처분 종류·기간별로 더 잘게 나뉘어 있어서 이 기능은 대표 지급률로 줄인 어림값이에요.</p>
+        <div id="tenureExclusionList"></div>
+        <button type="button" class="btn tkp-add" onclick="addTenureExclusion()">+ 기간 추가</button>
+        <div id="tenureAdjustSummary" class="tkp-sum"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="tkp-result">
+    <div class="tkp-rh">
+      <h4>1월~12월 급여대장 <small>체크한 수당만</small></h4>
+      <button type="button" class="btn" onclick="exportYearlyCsv()">CSV로 받기</button>
+    </div>
+    <div class="severance-card tkp-sev">
+      <div class="label" id="severanceLabel">정밀 산정 퇴직금 (직전 3개월 평균임금 기준)</div>
+      <div class="value" id="estimatedSeverance">0 원</div>
+    </div>
+    <div class="horizontal-payroll-wrapper">
+      <table class="horizontal-payroll-table">
+        <thead>
+          <tr id="yTableHeader">
+            <th>항목 / 월</th>
+            <th>1월</th><th>2월</th><th>3월</th><th>4월</th><th>5월</th><th>6월</th>
+            <th>7월</th><th>8월</th><th>9월</th><th>10월</th><th>11월</th><th>12월</th>
+            <th>연간 합계</th>
+          </tr>
+        </thead>
+        <tbody id="yTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- 퇴직급여 -->
+<div id="pensionTab" class="tab-content">
+  <p class="tkp-hint tkp-lead">공무원연금·사학연금 산식으로 퇴직연금·퇴직연금일시금·퇴직수당과 퇴직소득세를 어림해요. 지금 신분: <b id="pEmpTypeLabel">사무직원</b></p>
+  <div id="pensionPublicNotice" class="tkp-warn" style="display:none;">
+    교육공무직은 국민연금 대상이라 이 계산(공무원연금·사학연금)을 쓰지 않아요. 예상 연금액은 국민연금공단 '내 연금 알아보기' 모의계산을 이용하세요.
+  </div>
+  <div id="pensionInputsWrap">
+    <div class="tkp-cols">
+      <section class="cv-q">
+        <h4><span class="qn">1</span>재직기간</h4>
+        <div class="form-group">
+          <label>입사일 ~ 예상 퇴직일</label>
+          <div class="tkp-dates">
+            <input type="date" id="pHireDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); onPensionDateChange()">
+            <span>~</span>
+            <input type="date" id="pRetireDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this); onPensionDateChange()">
+          </div>
+          <p class="tkp-hint">퇴직일은 앞으로의 날짜로 자유롭게 넣어 보세요.</p>
+        </div>
+        <div class="form-group">
+          <label for="pServiceYears">재직연수 (년, 자동 계산)</label>
+          <input type="number" id="pServiceYears" class="form-control tkp-ro" value="30" readonly>
+          <p class="tkp-hint">퇴직급여는 실제 재직기간 기준이라 군 경력 가산을 넣지 않아요(사학연금 군 복무기간 소급을 켠 경우만 더해요).</p>
+        </div>
+        <div class="form-group">
+          <label for="pAccrualRate">적용 지급률 (1·2·3기간 자동)</label>
+          <input type="text" id="pAccrualRate" class="form-control tkp-ro" value="" readonly>
+        </div>
+      </section>
+
+      <section class="cv-q">
+        <h4><span class="qn">2</span>평균기준소득월액</h4>
+        <div class="form-group">
+          <label for="pAvgIncome">평균기준소득월액 (원)</label>
+          <div class="tkp-inl">
+            <input type="number" id="pAvgIncome" class="form-control" value="0" oninput="calcPension()">
+            <button type="button" class="btn" onclick="loadCurrentIncomeToPension()">지금 급여로 채우기</button>
+          </div>
+          <p class="tkp-hint">재직기간 전체 평균이 맞아요. 모르면 지금 급여로 채운 값을 어림값으로 써요.</p>
+        </div>
+        <div class="form-group">
+          <label for="pInflationRate">물가상승률 가정 (연 %)</label>
+          <input type="number" id="pInflationRate" class="form-control tkp-narrow" value="2.3" step="0.1">
+        </div>
+        <div id="pPromotionWrap" class="form-row" style="display:none;">
+          <div class="form-group">
+            <label for="pPromotionDate">예상 진급일 (비우면 호봉 승급만)</label>
+            <input type="date" id="pPromotionDate" class="form-control" min="1970-01-01" max="2099-12-31" onchange="sanitizeDateInput(this)">
+          </div>
+          <div class="form-group">
+            <label for="pPromotionGrade">진급 후 직급</label>
+            <select id="pPromotionGrade" class="form-control">
+              <option value="8">8급 (서기)</option>
+              <option value="7">7급 (주무관)</option>
+              <option value="6">6급 (주사보)</option>
+              <option value="5">5급 (주사)</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" class="btn tkp-primary" onclick="loadInflationAdjustedIncomeToPension()">물가상승률 반영해 다시 계산</button>
+      </section>
+    </div>
+
+    <section class="tkp-result">
+      <div id="pensionOutputsWrap" class="tkp-tiles">
+        <div class="severance-card"><div class="label">예상 월 연금액 (퇴직연금)</div><div class="value" id="pMonthlyPension">0 원</div></div>
+        <div class="severance-card"><div class="label">예상 퇴직연금일시금 (연금 대신 일시금)</div><div class="value" id="pLumpSumPension">0 원</div></div>
+        <div class="severance-card"><div class="label">예상 퇴직수당 (세전)</div><div class="value" id="pRetireAllowance">0 원</div></div>
+      </div>
+      <div id="pensionEligibilityNote" class="tkp-hint"></div>
+
+      <h4 class="tkp-h">퇴직소득세와 세후 실수령액</h4>
+      <label class="allowance-label tkp-chk"><input type="checkbox" id="chkLumpSumChoice" onchange="calcPension()"> 매월 연금 대신 퇴직연금일시금으로 받을 예정이에요 (퇴직수당+일시금을 합쳐 세금 계산)</label>
+      <div id="pensionTaxOutputsWrap" class="tkp-tiles">
+        <div class="severance-card"><div class="label">예상 퇴직소득세 (지방소득세 포함)</div><div class="value" id="pRetireTax">0 원</div></div>
+        <div class="severance-card"><div class="label">세후 실수령액</div><div class="value" id="pRetireNet">0 원</div></div>
+      </div>
+      <div id="pensionTaxDetail" class="tkp-hint"></div>
+
+      <details class="tkp-lim">
+        <summary>이 계산의 한계 (꼭 읽어 주세요)</summary>
+        <p>재직기간을 1기간(~2009년, 20년까지 매년 2.5%p·이후 매년 2%p, 33년 76%), 2기간(2010~2015년, 평균기준소득월액×이행률×1.9%×재직연수), 3기간(2016년~, 평균기준소득월액×이행률×연도별 지급률 2016년 1.878%→2035년 1.7%)으로 나눠 각각 계산하고 더해요. 이행률(공무원연금법 시행령 부칙 제10조 별표)도 넣었어요.</p>
+        <p>재직기간 전체를 평균기준소득월액 하나로 봐요. '물가상승률 반영' 단추로 물가만큼은 시기별로 보정하지만 호봉 승급·진급에 따른 소득 변화, 1기간의 평균보수월액, 2016년 이후 소득재분배 조정은 넣지 않았어요. 실제 금액과 다를 수 있는 참고용 어림값이에요.</p>
+        <p>퇴직연금일시금은 더 거친 어림값이에요. 같은 직역연금 체계를 따르는 별정우체국연금관리단의 공개 안내 산식을 빌려 썼어요.</p>
+        <p>퇴직소득세는 국세청 「2026년 귀속 퇴직소득 세액계산 프로그램(상반기용)」 산식이에요. 2026.1.1.~6.30. 퇴직 기준이라 그 뒤 퇴직은 다를 수 있어요. 기본은 '예상 퇴직수당'에만 매겨요(매월 연금은 연금소득세라 따로예요). 재직 20년이 넘으면 근속연수공제가 커서 세금이 0원으로 나오는 경우가 많아요. 잘못된 결과가 아니에요.</p>
+        <p>정확한 금액은 공무원연금공단(1588-4321)이나 사립학교교직원연금공단 모의계산으로 확인하세요.</p>
+      </details>
+    </section>
+  </div>
+</div>

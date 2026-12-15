@@ -3801,6 +3801,10 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
   main{max-width:1680px;margin:0;padding:22px 28px 56px}
   main{position:relative;padding-top:58px}
   .ckv2tr{position:absolute;top:16px;right:28px;display:flex;gap:6px;align-items:center;z-index:5}
+  /* 12-15 이번 달 화면: 날짜 줄과 같은 높이에 둔다(위 띠를 빼고 날짜 줄 오른쪽을 비움) */
+  body.ckv2m-home main{padding-top:22px}
+  body.ckv2m-home .ckv2tr{top:var(--v2trtop,48px);height:46px}
+  body.ckv2m-home .ckh-hd{padding-right:190px}
   .ckv2tr .ckhelpbtn,.ckv2tr #cklvbtn{background:var(--surface);color:var(--ink-2);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;font-weight:500;padding:6px 12px;margin:0;cursor:pointer;line-height:1.3}
   .ckv2tr .ckhelpbtn:hover,.ckv2tr #cklvbtn:hover{background:var(--surface-3);color:var(--ink)}
 }
@@ -4050,7 +4054,7 @@ details[open]>:not(summary){animation:ckv2fade .22s ease}
   }
   var MODE="", OPENJOB=false;
   var LASTK=null, RM=matchMedia("(prefers-reduced-motion:reduce)");
-  window.ckV2=function(m,k){ MODE=m; var dd=document.getElementById("ckdetail"); if(dd&&m!=="flow") dd.classList.remove("ckfl");
+  window.ckV2=function(m,k){ MODE=m; document.body.classList.toggle("ckv2m-home",m==="home"); var dd=document.getElementById("ckdetail"); if(dd&&m!=="flow") dd.classList.remove("ckfl");
     /* 12-15 화면이 바뀔 때만(같은 화면 다시 그리기는 빼고) 살짝 떠오르며 나타남 */
     if(dd&&LASTK!==null&&k!==LASTK&&!RM.matches){ dd.classList.remove("ckv2sw"); void dd.offsetWidth; dd.classList.add("ckv2sw"); } LASTK=k; try{ arrange(); tabMark(); }catch(e){} };
   /* 학교급을 바꾸면 메뉴를 새로 만드니 그때도 정리 */
@@ -4061,7 +4065,7 @@ details[open]>:not(summary){animation:ckv2fade .22s ease}
   document.addEventListener("keydown",function(e){ if(e.key==="Escape") mclose(); });
   document.addEventListener("mousedown",function(e){ var f=document.querySelector(".ckmadd:not([hidden])"); if(f&&!f.contains(e.target)&&!/일정 추가/.test((e.target.closest&&e.target.closest("button")||{}).textContent||"")) mclose(); });
   WIDE.addEventListener("change",function(){ arrange(); dispatchEvent(new Event("resize")); });
-  function start(){ if(window.ckMode) MODE=window.ckMode(); arrange(); tabMark(); go(); }
+  function start(){ if(window.ckMode) MODE=window.ckMode(); document.body.classList.toggle("ckv2m-home",MODE==="home"); arrange(); tabMark(); go(); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();
   setTimeout(start,400);
 })();

@@ -9,6 +9,7 @@
    ====================================================================== */
 (function(){ "use strict";
 var KEY="lcfQLsL2cx9VrEktOTZeK1UcZ308UnXYBDvSusc4", API="https://apis.openapi.sk.com/tmap/";
+window.TKTMAP={key:KEY,api:API};   /* 국내여비 계산기(yb)가 출발지·도착지 거리 계산에 같이 씀 */
 function num(v){ var n=parseFloat(v); return isFinite(n)?n:NaN; }
 function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
 function btn(t,cls,fn){ var b=el("button",cls||"btn",t); b.type="button"; if(fn) b.onclick=fn; return b; }

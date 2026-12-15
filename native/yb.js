@@ -196,10 +196,13 @@ function build(root){
         g3.appendChild(inp("왕복 거리(km)","km","number",{min:0}));
         g3.appendChild(sel("유종","fuel",Object.keys(R.eff).map(function(k){ return [k,k+" (연비 "+R.eff[k]+")"]; })));
         g3.appendChild(inp("출장 시작일 유가(원/ℓ, 오피넷)","price","number",{min:0}));
+        var bl=el("label","f","유가 기준 (학교 기준에 맞게 — 다음에도 기억해요)"), bs=el("select"), basis=lsGet("yb.oilBasis","all");
+        [["all","전국 평균 (오피넷 출장유류비 계산기와 같은 기준)"],["sido","출발지 시·도 평균"]].forEach(function(o){ var op=el("option",null,o[1]); op.value=o[0]; if(basis===o[0]) op.selected=true; bs.appendChild(op); });
+        bs.onchange=function(){ lsSet("yb.oilBasis",bs.value); }; bl.appendChild(bs); g3.appendChild(bl);
         var or=el("div","row"); body.appendChild(or); var ob=el("button","btn ghost","오피넷 유가 가져오기"); ob.type="button"; or.appendChild(ob); var on=el("span","why",T.priceNote||""); or.appendChild(on);
-        ob.onclick=function(){ var sd=sidoOf(T.from&&T.from.up)||["경남","09"]; on.textContent="가져오는 중이에요…";
+        ob.onclick=function(){ var all=lsGet("yb.oilBasis","all")!=="sido", sd=all?["전국","00"]:(sidoOf(T.from&&T.from.up)||["경남","09"]); on.textContent="가져오는 중이에요…";
           oilDay(T.date,sd[1],T.fuel||"휘발유").then(function(h){ return h||oil(sd[1],T.fuel||"휘발유"); }).then(function(d){ T.price=d.price; var td=d.date;
-            T.priceNote="오피넷 "+sd[0]+" 평균 "+(T.fuel||"휘발유")+(T.fuel==="하이브리드"?"(휘발유 값)":"")+" "+Number(d.price).toLocaleString("ko-KR")+"원 ("+td+(d.saved?" 정오 저장값":" 현재값")+(T.from&&T.from.up?", 출발지 시·도":", 출발지를 안 골라 경남")+")"
+            T.priceNote="오피넷 "+sd[0]+" 평균 "+(T.fuel||"휘발유")+(T.fuel==="하이브리드"?"(휘발유 값)":"")+" "+Number(d.price).toLocaleString("ko-KR")+"원 ("+td+(d.saved?" 정오 저장값":" 현재값")+(all?"":T.from&&T.from.up?", 출발지 시·도":", 출발지를 안 골라 경남")+")"
               +(T.date&&T.date!==td?" — 출장 시작일("+T.date+") 값이 저장돼 있지 않아 오늘 값을 넣었어요. 그날 유가로 고쳐 쓰세요.":"");
             one(); }).catch(function(e){ on.textContent=""; msg(e.message,"bad"); }); }; }
       body.appendChild(el("h4",null,"숙박"));

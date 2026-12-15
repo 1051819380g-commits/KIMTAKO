@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """급여 시뮬레이터(pay) 도구 조립 — 학교급여시뮬레이터 앱의 계산 3탭(한 달 급여명세·1년 급여대장·퇴직급여).
- - src/pay/app.js            : 원본 계산·화면 코드(글자는 고치지 않음). 급여길잡이(AI·지침 원문) 부분만 잘라 냄
+ - src/pay/app.js            : 원본(app.orig.js)에 fix_pay.py로 현행화 수정(2026-12-15)을 한 계산·화면 코드. 급여길잡이(AI·지침 원문) 부분만 잘라 냄
+ - src/pay/ganise-2026.js    : 근로소득 간이세액표
  - src/pay/ihaengnyul-table.js: 공무원연금 이행률표
  - src/pay/rates-config.json : 매년 고치는 요율·봉급표(원본 앱의 config와 같은 형식)
  - parts/pay_markup.html, parts/pay.css : 새 화면(도구 모음 방식). 원본 입력 칸 id·이벤트는 그대로
@@ -13,6 +14,7 @@ def rd(*p): return open(os.path.join(HERE, *p), encoding="utf-8").read()
 
 app = rd("src", "pay", "app.js")
 ihn = rd("src", "pay", "ihaengnyul-table.js")
+ganise = rd("src", "pay", "ganise-2026.js")   # 근로소득 간이세액표(소득세법 시행령 별표2)
 rates = json.loads(rd("src", "pay", "rates-config.json").lstrip("﻿"))
 html = rd("parts", "pay_markup.html")
 css = rd("parts", "pay.css")
@@ -63,7 +65,7 @@ out = ("/* =====================================================================
        "function engine(){\n"
        "window.ratesConfig=" + json.dumps(rates, ensure_ascii=False) + ";\n"
        "window.ratesConfigUsedFallback=false; window.ratesConfigFallbackReason='';\n"
-       + ihn + "\n"
+       + ihn + "\n" + ganise + "\n"
        + app2 + "\n"
        "window.TKPAYF={" + ",".join("%s:%s" % (n, n) for n in exports) + "};\n"
        "}\n"

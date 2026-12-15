@@ -33,6 +33,7 @@ const JEONGGEUN_ADD_PAY_TABLE = withInfinity(RAW_JEONGGEUN_ADD_PAY_TABLE);
 const RETIRE_ALLOWANCE_RATE_TABLE = withInfinity(RAW_RETIRE_ALLOWANCE_RATE_TABLE);
 
 function getRetireAllowanceRate(years) {
+  if (years < 1) return 0; // 재직 1년 미만은 퇴직수당 없음(공무원연금법 제62조①, 사학연금법 준용)
   return (RETIRE_ALLOWANCE_RATE_TABLE.find(r => years < r.maxYears) || RETIRE_ALLOWANCE_RATE_TABLE[RETIRE_ALLOWANCE_RATE_TABLE.length - 1]).rate;
 }
 
@@ -751,10 +752,32 @@ if (window.ratesConfigUsedFallback) {
     // 시간외근무수당 시간당 단가 — 계수는 상단 CONFIG의 OVERTIME_RATE_CONFIG 참고.
     // ※ "기준호봉 봉급액"은 별도로 고시되는 고정 기준값이나, 해당 표가 제공 문서에는
     //   없어 사용자의 현재 본봉(호봉 기준)으로 근사 대체함 (근사치임을 UI에 안내)
+    // 시간외근무수당 단가(공무원수당 등에 관한 규정 제15조②·③, 별표12 — 2026.1.2. 개정):
+    //   단가 = 기준호봉 봉급액 × 55%(별표3 적용 8급 이하는 60%) ÷ 209 × 150%
+    //   기준호봉 = 일반직 해당 계급 10호봉 / 교원 19호봉 이하 18호봉, 20~29호봉 21호봉, 30호봉 이상 23호봉
+    //   (OVERTIME_RATE_CONFIG.staffGrade9Ratio는 이름과 달리 8·9급 모두에 쓴다)
+    function getOvertimeBaseSalary(type, grade, basePay) {
+      if (type === 'teacher') {
+        let h = TEACHER_BASE_PAY_TABLE.indexOf(basePay) + 1;
+        if (!h) h = parseInt(document.getElementById('userHobong')?.value) || 10;
+        const ref = h >= 30 ? 23 : (h >= 20 ? 21 : 18);
+        return TEACHER_BASE_PAY_TABLE[ref - 1];
+      }
+      const row = BASE_PAY_TABLE[String(grade)];
+      return row ? row[9] : basePay;
+    }
     function getOvertimeHourlyRate(type, grade, basePay) {
       const c = OVERTIME_RATE_CONFIG;
-      const ratio = (type === 'staff' && grade === '9') ? c.staffGrade9Ratio : c.defaultRatio;
-      return basePay * ratio / c.divisor * c.multiplier;
+      const ratio = (type === 'staff' && (String(grade) === '9' || String(grade) === '8')) ? c.staffGrade9Ratio : c.defaultRatio;
+      return getOvertimeBaseSalary(type, grade, basePay) * ratio / c.divisor * c.multiplier;
+    }
+    // 시간외 정액분(10시간): 단가의 원 미만을 버린 뒤 10시간(지방공무원보수업무처리지침 제5장 예시: 6급 136,920원, 9급 10,949원)
+    // 실과담당교원 가산금(공무원수당 등에 관한 규정 별표11 제2호다목5, 2026.9.29. 개정) — 호봉별 월 지급액
+    function getSilgwaAmount(h) {
+      return h >= 31 ? 50000 : h >= 22 ? 45000 : h >= 14 ? 40000 : h >= 9 ? 35000 : h >= 5 ? 30000 : 25000;
+    }
+    function getOvertimeFixedDefault(type, grade, basePay) {
+      return Math.floor(getOvertimeHourlyRate(type, grade, basePay)) * 10;
     }
 
     // 시간외근무수당 초과분(정액 10시간 초과분) 자동계산: 체크 + 시간 입력 시 시간당 단가 × 시간
@@ -1346,8 +1369,8 @@ if (window.ratesConfigUsedFallback) {
             <div class="allowance-input-wrap"><input type="number" id="valJeonggeun" class="allowance-input" value="${jeonggeunAmt}" oninput="calculate()"> 원</div>
           </div>
           <div class="allowance-row">
-            <label class="allowance-label"><input type="checkbox" id="chkOvertimeFix" checked onchange="calculate()"> 시간외근무수당(정액분 10시간, 수동입력)</label>
-            <div class="allowance-input-wrap"><input type="number" id="valOvertimeFix" class="allowance-input" value="${allowanceDefaults.overtimeFixed}" oninput="calculate()"> 원</div>
+            <label class="allowance-label"><input type="checkbox" id="chkOvertimeFix" checked onchange="calculate()"> 시간외근무수당 정액분 (10시간, 기준호봉 단가로 자동 — 고쳐 쓸 수 있음)</label>
+            <div class="allowance-input-wrap"><input type="number" id="valOvertimeFix" class="allowance-input" value="${getOvertimeFixedDefault(type, grade, basePay)}" oninput="calculate()"> 원</div>
           </div>
           <div class="allowance-row">
             <label class="allowance-label"><input type="checkbox" id="chkOvertimeExtra" onchange="calculate()"> 시간외근무수당 초과분 (10시간 초과분, 시간 입력 시 자동계산)</label>
@@ -1409,8 +1432,8 @@ if (window.ratesConfigUsedFallback) {
             <div class="allowance-input-wrap"><input type="number" id="valSpecialEdu" class="allowance-input" value="${allowanceDefaults.specialEdu}" oninput="calculate()"> 원</div>
           </div>
           <div class="allowance-row">
-            <label class="allowance-label"><input type="checkbox" id="chkSilgwa" onchange="calculate()"> 실과담당교원수당 (교직수당가산금5, 기계·전자공업고 자격증 담당)</label>
-            <div class="allowance-input-wrap"><input type="number" id="valSilgwa" class="allowance-input" value="${allowanceDefaults.silgwa}" oninput="calculate()"> 원</div>
+            <label class="allowance-label"><input type="checkbox" id="chkSilgwa" onchange="calculate()"> 실과담당교원수당 (교직수당 가산금5, 호봉별 25,000~50,000원 — 기계·전자공고 해당자는 10,000원 더 넣으세요)</label>
+            <div class="allowance-input-wrap"><input type="number" id="valSilgwa" class="allowance-input" value="${getSilgwaAmount(hobong)}" oninput="calculate()"> 원</div>
           </div>
           <div class="allowance-row">
             <label class="allowance-label"><input type="checkbox" id="chkBogeon" onchange="calculate()"> 보건교사수당 (교직수당가산금6)</label>
@@ -1441,8 +1464,8 @@ if (window.ratesConfigUsedFallback) {
             <div class="allowance-input-wrap"><input type="number" id="valJeonggeun" class="allowance-input" value="${jeonggeunAmt}" oninput="calculate()"> 원</div>
           </div>
           <div class="allowance-row">
-            <label class="allowance-label"><input type="checkbox" id="chkOvertimeFix" onchange="calculate()"> 시간외근무수당(정액분 10시간, 수동입력)</label>
-            <div class="allowance-input-wrap"><input type="number" id="valOvertimeFix" class="allowance-input" value="${allowanceDefaults.overtimeFixed}" oninput="calculate()"> 원</div>
+            <label class="allowance-label"><input type="checkbox" id="chkOvertimeFix" onchange="calculate()"> 시간외근무수당 정액분 (10시간, 기준호봉 단가로 자동 — 고쳐 쓸 수 있음)</label>
+            <div class="allowance-input-wrap"><input type="number" id="valOvertimeFix" class="allowance-input" value="${getOvertimeFixedDefault(type, grade, basePay)}" oninput="calculate()"> 원</div>
           </div>
           <div class="allowance-row">
             <label class="allowance-label"><input type="checkbox" id="chkOvertimeExtra" onchange="calculate()"> 시간외근무수당 초과분 (10시간 초과분, 시간 입력 시 자동계산)</label>
@@ -1593,59 +1616,47 @@ if (window.ratesConfigUsedFallback) {
     //   실제 원천징수세액을 이보다 낮게 산출하는데, 그 근사식 자체는 국세청이 표만 고시하고 공식은 공개하지 않아
     //   본 시뮬레이터에는 반영하지 못했습니다. 따라서 이 계산값은 실제 원천징수세액보다 다소 보수적으로(높게)
     //   나올 수 있으며, 정확한 금액은 국세청 홈택스 간이세액표 조회가 필요합니다. (연말정산 최종세액과도 다름)
+    // 근로소득세: 근로소득 간이세액표(소득세법 시행령 별표2, 2026.2.27. 개정) 원표를 그대로 찾는다(ganise-2026.js).
+    //   월급여 = 그달 급여 총액 − 비과세 식대(월 20만원 한도), 공제대상가족 = 본인+배우자+자녀+기타부양가족(가족수당 입력값).
+    //   8~20세 자녀 공제(비고3), 11명 초과(비고4), 월 1,000만원 초과 산식(제6호 표 끝)도 표대로.
+    function ganiseAt(vals, fam) {
+      if (fam <= 11) return vals[fam - 1];
+      return Math.max(vals[10] - (vals[9] - vals[10]) * (fam - 11), 0);
+    }
+    function lookupGanise(monthly, fam) {
+      const T = window.TK_GANISE; if (!T) return 0;
+      const k = monthly / 1000;
+      if (k < T.rows[0][0]) return 0;
+      if (monthly <= 10000000) {
+        if (k >= T.lastHi) return ganiseAt(T.top, fam);
+        let lo = 0, hi = T.rows.length - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (T.rows[mid][0] <= k) lo = mid; else hi = mid - 1; }
+        return ganiseAt(T.rows[lo].slice(1), fam);
+      }
+      const base = ganiseAt(T.top, fam), w = monthly;
+      let add;
+      if (w <= 14000000) add = (w - 10000000) * 0.98 * 0.35 + 25000;
+      else if (w <= 28000000) add = 1397000 + (w - 14000000) * 0.98 * 0.38;
+      else if (w <= 30000000) add = 6610600 + (w - 28000000) * 0.98 * 0.40;
+      else if (w <= 45000000) add = 7394600 + (w - 30000000) * 0.40;
+      else if (w <= 87000000) add = 13394600 + (w - 45000000) * 0.42;
+      else add = 31034600 + (w - 87000000) * 0.45;
+      return Math.floor((base + add) / 10) * 10;
+    }
     function computeIncomeTax(type, totalPay) {
-      // 비과세 식대(월 20만원 한도, 소득세법 §12) 제외
       const mealChk = document.getElementById('chkMeal');
       const mealVal = parseInt(document.getElementById('valMeal')?.value) || 0;
       const nonTaxableMeal = mealChk?.checked ? Math.min(mealVal, 200000) : 0;
       const monthlyTaxable = Math.max(totalPay - nonTaxableMeal, 0);
-      const annualGross = monthlyTaxable * 12;
-
-      let earnedIncomeDeduction;
-      if (annualGross <= 5000000) earnedIncomeDeduction = annualGross * 0.7;
-      else if (annualGross <= 15000000) earnedIncomeDeduction = 3500000 + (annualGross - 5000000) * 0.4;
-      else if (annualGross <= 45000000) earnedIncomeDeduction = 7500000 + (annualGross - 15000000) * 0.15;
-      else if (annualGross <= 100000000) earnedIncomeDeduction = 12000000 + (annualGross - 45000000) * 0.05;
-      else earnedIncomeDeduction = 14750000 + (annualGross - 100000000) * 0.02;
-      earnedIncomeDeduction = Math.min(earnedIncomeDeduction, 20000000);
-      const earnedIncomeAmt = Math.max(annualGross - earnedIncomeDeduction, 0);
-
-      // 인적공제(기본공제): 본인 1명 + 배우자(체크시) + 자녀수 + 기타부양가족수 × 150만원
-      // — 가족수당 입력값을 그대로 재사용(사용자가 이미 입력한 가족 정보와 자동 연동)
       const spouseChecked = document.getElementById('chkFamilySpouse')?.checked ?? false;
       const children = parseInt(document.getElementById('numFamilyChildren')?.value) || 0;
       const others = parseInt(document.getElementById('numFamilyOthers')?.value) || 0;
       const dependents = 1 + (spouseChecked ? 1 : 0) + children + others;
-      const personalDeduction = dependents * 1500000;
-
-      // 연금보험료공제: 개인부담 연금액(사학연금 9% 또는 국민연금 4.75%) 연간 환산, 전액 소득공제
-      const pensionRate = type === 'public' ? RATE_NATIONAL_PENSION : RATE_HAKGYO_PENSION;
-      const pensionDeduction = Math.floor(monthlyTaxable * pensionRate) * 12;
-
-      const taxBase = Math.max(earnedIncomeAmt - personalDeduction - pensionDeduction, 0);
-
-      // 종합소득세율(2026년 기준)
-      const brackets = [
-        { limit: 14000000, rate: 0.06, deduction: 0 },
-        { limit: 50000000, rate: 0.15, deduction: 1260000 },
-        { limit: 88000000, rate: 0.24, deduction: 5760000 },
-        { limit: 150000000, rate: 0.35, deduction: 15440000 },
-        { limit: 300000000, rate: 0.38, deduction: 19940000 },
-        { limit: 500000000, rate: 0.40, deduction: 25940000 },
-        { limit: 1000000000, rate: 0.42, deduction: 35940000 },
-        { limit: Infinity, rate: 0.45, deduction: 65940000 }
-      ];
-      const bracket = brackets.find(b => taxBase <= b.limit);
-      const calculatedTax = Math.max(taxBase * bracket.rate - bracket.deduction, 0);
-
-      // 근로소득세액공제(§59): 산출세액 130만원 이하 55%, 초과분 30% + 총급여 구간별 한도
-      let earnedIncomeTaxCredit = calculatedTax <= 1300000 ? calculatedTax * 0.55 : 715000 + (calculatedTax - 1300000) * 0.3;
-      const creditLimit = annualGross <= 33000000 ? 740000 : (annualGross <= 70000000 ? 660000 : 500000);
-      earnedIncomeTaxCredit = Math.min(earnedIncomeTaxCredit, creditLimit);
-
-      const annualTax = Math.max(calculatedTax - earnedIncomeTaxCredit, 0);
-      const monthlyIncomeTax = Math.floor(annualTax / 12);
-      const localTax = Math.floor(monthlyIncomeTax * 0.1); // 지방소득세 = 소득세의 10%
+      const kids = Math.max(parseInt(document.getElementById('numTaxKids')?.value) || 0, 0); // 8세 이상 20세 이하 자녀
+      let tax = lookupGanise(monthlyTaxable, dependents);
+      if (kids > 0) tax -= kids === 1 ? 20830 : kids === 2 ? 45830 : 45830 + (kids - 2) * 33330;
+      const monthlyIncomeTax = Math.max(tax, 0);
+      const localTax = Math.floor(monthlyIncomeTax * 0.1 / 10) * 10; // 지방소득세 = 소득세의 10%, 10원 미만 버림
       return { incomeTax: monthlyIncomeTax, localTax };
     }
 
@@ -1726,7 +1737,7 @@ if (window.ratesConfigUsedFallback) {
       const totalPay = pays.reduce((sum, i) => sum + i.amount, 0);
       const taxResult = computeIncomeTax(type, totalPay);
       const taxes = [
-        { name: '소득세 (근로소득세 근사 산정)', amount: taxResult.incomeTax },
+        { name: '소득세 (간이세액표)', amount: taxResult.incomeTax },
         { name: '지방소득세 (소득세의 10%)', amount: taxResult.localTax }
       ];
       const totalTax = taxes.reduce((sum, i) => sum + i.amount, 0);
@@ -1852,6 +1863,26 @@ if (window.ratesConfigUsedFallback) {
         entryDay = d.getDate();
       }
       return { isMidEntry, entryMonth, entryDay };
+    }
+
+    // 정근수당 신규 임용 비례(공무원수당 등에 관한 규정 제7조②): 지급대상기간(1월분=전년 7.1.~12.31., 7월분=1.1.~6.30.) 중
+    // 실제 근무한 개월 ÷ 6, 15일 이상은 1개월·15일 미만은 버림. 중도입사를 켰을 때만 줄인다(1개월 미만이면 0).
+    function jeonggeunEntryFactor(m) {
+      const el = document.getElementById('midEntryDate');
+      if (!document.getElementById('chkMidEntry')?.checked || !el?.value) return 1;
+      const E = new Date(el.value + 'T00:00:00'); if (isNaN(E)) return 1;
+      const Y = E.getFullYear();
+      let ps, pe;
+      if (m === 7) { ps = new Date(Y, 0, 1); pe = new Date(Y, 5, 30); }
+      else if (m === 1) { if (E.getMonth() === 0) return 0; ps = new Date(Y, 6, 1); pe = new Date(Y, 11, 31); }
+      else return 1;
+      let cur = E > ps ? E : ps;
+      if (cur > pe) return 0;
+      let months = 0;
+      for (;;) { const nx = new Date(cur.getFullYear(), cur.getMonth() + 1, cur.getDate()); if (nx - 86400000 > pe) break; months++; cur = nx; }
+      const rest = Math.round((pe - cur) / 86400000) + 1;
+      if (rest >= 15) months++;
+      return Math.min(months, 6) / 6;
     }
 
     function entryRatio(m, entryDay) {
@@ -2019,7 +2050,7 @@ if (window.ratesConfigUsedFallback) {
         let hazard = isHazard ? valHazard : 0;
         let teukjik = isTeukjik ? valTeukjik : 0;
         let holiday = (m === 2 || m === 9) ? Math.floor(basePay * 0.6) : 0;
-        let jeonggeun = (m === 1 || m === 7) ? Math.floor(basePay * getJeonggeunRate(getAdjustedWorkYears())) : 0;
+        let jeonggeun = (m === 1 || m === 7) ? Math.floor(Math.floor(basePay * getJeonggeunRate(getAdjustedWorkYears())) * jeonggeunEntryFactor(m)) : 0;
         // 연가보상비: [참고자료] 원문 — 7월(고정 5일분 선지급) + 12월(나머지 잔여분 정산), 합산 상한 20일
         // 7월지급액 = 기본급×86%×1/30×5일 / 12월지급액 = 기본급×86%×1/30×(미사용일수-5일, 0 이상)
         let leavePay = (m === 7) ? Math.floor(basePay * 0.86 * (1 / 30) * Math.min(unusedDays, 5))
@@ -2250,9 +2281,9 @@ if (window.ratesConfigUsedFallback) {
         let monthlyFixedWagePublic = basePay + geunsok + meal + hazard + license + jagyeok + sikSaeng + teukSu + teukbyul + gongdong + teukSuUpmu + gasSafety + remoteArea;
         let adjeokjeong = Math.max(ADEQUATE_WAGE_MONTHLY - monthlyFixedWagePublic, 0);
         // 상여금: 연 110만원(1월·8월 각 55만원)
-        let bonus = (m === 1 || m === 8) ? 550000 : 0;
+        let bonus = (m === 1 || m === 8) ? Math.floor(BONUS_ANNUAL / 2) : 0;
         // 명절휴가비: 연 2,144,500원(설·추석 각 1,072,250원, 2·9월로 근사)
-        let holiday = (m === 2 || m === 9) ? 1072250 : 0;
+        let holiday = (m === 2 || m === 9) ? Math.floor(HOLIDAY_ANNUAL / 2) : 0;
         // 공정수당: 계약종료월에만 전액 반영(일할계산·중도입사 비례 대상 아님 — 별도 계산된 일시금)
         let gongjeong = (isGongjeong && m === gongjeongMonth) ? gongjeongAmount : 0;
 
@@ -2679,8 +2710,23 @@ if (window.ratesConfigUsedFallback) {
     // 재직연수(종전기간)와 2010년 이후 재직연수(이후기간)의 조합으로 정해지는 보정계수(%) — 2·3기간
     // 연금액 산정 시 평균기준소득월액에 곱해 적용한다. 표에 없는 조합(극단적으로 긴 재직기간 등)이거나
     // 표 자체가 아직 로드되지 않은 경우엔 100%(보정 없음)로 근사한다.
+    function getServiceCapYears() {
+      const hire = document.getElementById('pHireDate')?.value;
+      const pre = hire ? (calcYearsBetween(hire, '2016-01-01') || 0) : 0;
+      return pre >= 21 ? 33 : pre >= 17 ? 34 : pre >= 15 ? 35 : 36;
+    }
+    // 과세 대상 퇴직연금일시금 비율(소득세법 시행령 제42조의2①2): 과세기준일(2002.1.1.) 이후 기여금 납입월수 ÷ 총 납입월수
+    function getLumpTaxableRatio() {
+      const hire = document.getElementById('pHireDate')?.value, ret = document.getElementById('pRetireDate')?.value;
+      const tot = hire && ret ? monthsBetweenDates(hire, ret) : 0;
+      if (!tot || tot <= 0) return { ratio: 1, after: 0, total: 0 };
+      const after = hire >= '2002-01-01' ? tot : Math.max(monthsBetweenDates('2002-01-01', ret) || 0, 0);
+      return { ratio: Math.min(after / tot, 1), after, total: tot };
+    }
+
     function getIhaengnyul(beforeYears, afterYears) {
       if (typeof window.lookupIhaengnyul !== 'function') return 100;
+      if (beforeYears + afterYears > 33) afterYears = Math.max(33 - beforeYears, 0); // 33년 초과 재직자는 33년 비율(시행령 부칙<29181> 제10조⑩ 단서)
       const v = window.lookupIhaengnyul(beforeYears, afterYears);
       return v === null || v === undefined ? 100 : v;
     }
@@ -2809,7 +2855,7 @@ if (window.ratesConfigUsedFallback) {
       const useLumpSumForTax = document.getElementById('chkLumpSumChoice')?.checked ?? false;
 
       // 재직기간 인정 상한 36년, 구간 분할(1·2·3기간 또는 2011.6.1 기준)에 공통으로 쓸 예상 퇴직연도
-      const cappedYears = Math.min(years, 36);
+      const cappedYears = Math.min(years, getServiceCapYears());
       // 예상 퇴직일(#pRetireDate)이 입력되어 있으면 그 해를 퇴직연도로 사용해 구간을 분할(더 정확),
       // 비어 있으면 기존처럼 "올해 퇴직 가정"으로 근사
       const pRetireDateVal = document.getElementById('pRetireDate')?.value;
@@ -2857,13 +2903,15 @@ if (window.ratesConfigUsedFallback) {
 
         // 매월연금 대신 퇴직연금일시금을 선택할 예정이면(체크박스), 실제 과세와 동일하게 [퇴직수당+퇴직연금일시금] 합산액을 과세표준으로 사용
         const useLump = useLumpSumForTax && years >= 10;
-        const taxBaseAmount = useLump ? retireAllowance + lump.lumpSum : retireAllowance;
+        const lr = getLumpTaxableRatio();
+        const lumpTaxable = useLump ? Math.floor(lump.lumpSum * lr.ratio) : 0;
+        const taxBaseAmount = useLump ? retireAllowance + lumpTaxable : retireAllowance;
         const tax = computeRetirementTax(taxBaseAmount, years);
         if (taxEl) { taxEl.style.fontSize = '17px'; taxEl.textContent = tax.totalTax.toLocaleString() + ' 원'; }
         if (netEl) { netEl.style.fontSize = '17px'; netEl.textContent = tax.netAmount.toLocaleString() + ' 원'; }
         if (taxDetailEl) {
           const baseLine = useLump
-            ? `과세대상 퇴직급여 = 퇴직수당(${retireAllowance.toLocaleString()}원) + 퇴직연금일시금(${lump.lumpSum.toLocaleString()}원) = ${taxBaseAmount.toLocaleString()}원<br>`
+            ? `과세대상 퇴직급여 = 퇴직수당(${retireAllowance.toLocaleString()}원) + 퇴직연금일시금 중 과세분(${lump.lumpSum.toLocaleString()}원${lr.ratio < 1 ? ` × 2002년 이후 ${Math.round(lr.after)}개월 ÷ 전체 ${Math.round(lr.total)}개월` : ''} = ${lumpTaxable.toLocaleString()}원) = ${taxBaseAmount.toLocaleString()}원<br>`
             : '';
           taxDetailEl.innerHTML = baseLine +
             `정산근속연수 ${tax.taxYears}년 · 근속연수공제 ${tax.serviceDeduction.toLocaleString()}원 · ` +

@@ -78,8 +78,12 @@
       </section>
 
       <section class="cv-q">
-        <h4><span class="qn">4</span>공제 <button type="button" class="btn tkp-add" onclick="addCustomDeduct()">+ 공제 항목 추가</button></h4>
+        <h4><span class="qn">4</span>세금·공제 <button type="button" class="btn tkp-add" onclick="addCustomDeduct()">+ 공제 항목 추가</button></h4>
         <div class="allowance-group">
+          <div class="allowance-row">
+            <label class="allowance-label" for="numTaxKids">소득세: 8세 이상 20세 이하 자녀 수 (간이세액표 자녀 공제)</label>
+            <div class="allowance-input-wrap"><input type="number" id="numTaxKids" class="allowance-input" value="0" min="0" step="1" oninput="calculate(); calcYearly();"> 명</div>
+          </div>
           <div class="allowance-row">
             <label class="allowance-label"><input type="checkbox" id="chkGongjehoe" onchange="calculate(); calcYearly();"> 교직원공제회비</label>
             <div class="allowance-input-wrap"><input type="number" id="valGongjehoe" class="allowance-input" value="0" oninput="calculate(); calcYearly();"> 원</div>
@@ -94,6 +98,7 @@
           </div>
           <div id="customDeductContainer"></div>
         </div>
+        <p class="tkp-hint">소득세는 근로소득 간이세액표(2026.2.27. 개정)를 그대로 찾아요. 공제대상가족 수는 본인에 3번 가족수당의 배우자·자녀·기타 부양가족을 더해 셈해요.</p>
       </section>
     </div>
 

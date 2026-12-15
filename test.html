@@ -3722,6 +3722,9 @@ header .hdr{box-shadow:none;clip-path:none;background:none;padding:12px 16px}
 header .brand h1{color:var(--ink);font-size:18px;letter-spacing:-.03em}
 header .brand h1 span{font-size:10px!important;padding:1px 6px!important;border-radius:4px!important}
 header .brand .sub{display:none}
+header .brand{flex-wrap:wrap}
+header .brand::after{content:"";order:8;flex-basis:100%}
+header .brand .ckhits{display:block;flex:0 0 auto;order:9;width:max-content;max-width:100%;margin:-10px 0 0;padding:2px 9px;font-size:12px;color:var(--muted);background:var(--surface-3);overflow:hidden;text-overflow:ellipsis}   /* 12-15 조회수는 제목 아래 줄로 */
 header .ckhelpbtn{background:var(--surface);color:var(--ink-2);border:1px solid var(--line);border-radius:8px;font-weight:500}
 header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckc[aria-expanded="true"],.ckc.on{background:var(--accent-soft);color:var(--accent-ink)}

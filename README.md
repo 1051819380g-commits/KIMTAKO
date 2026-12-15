@@ -47,6 +47,7 @@
 | `native/tb.js` | 교과서 선정 | `parts/tb_ui.js`, `parts/tb_src.json` 고친 뒤 `python3 make_tb.py` |
 | `native/pay.js` | 급여 시뮬레이터(학교급여시뮬레이터 앱의 한 달 급여명세·1년 급여대장·퇴직급여) | `parts/pay_markup.html`·`parts/pay.css` 고친 뒤 `python3 -I make_pay.py` (엔진: `src/pay/app.js` 원본 그대로, 매년 요율·봉급표는 `src/pay/rates-config.json`) |
 | `native/bus.js` | 통학차량 노선도(Tmap 지도·길찾기, 키는 사용자 발급 브라우저용 키라 파일에 그대로 둠) | 직접 |
+| `native/yb.js` | 국내여비 계산기(한 건 계산·한 달 정산, 엑셀은 열을 골라 읽음) | 직접. 고친 뒤 `node native/yb_test.js`로 계산 점검 |
 | `make_sg_native.py`, `parts/sg_ui.js` | 쓰지 않는 예전 송금내역서 화면 | — |
 | `gbfiles/`, `tbfiles/`, `prifiles/` | 내려받기 서식·자료 | 그대로 복사됨 |
 | `reports/` | 검토·수정 기록 | — |

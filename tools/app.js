@@ -6225,6 +6225,7 @@ window.TKNATIVE=window.TKNATIVE||{}; window.TKNATIVE.hb=build;
    ====================================================================== */
 (function(){ "use strict";
 var KEY="lcfQLsL2cx9VrEktOTZeK1UcZ308UnXYBDvSusc4", API="https://apis.openapi.sk.com/tmap/";
+window.TKTMAP={key:KEY,api:API};   /* 국내여비 계산기(yb)가 출발지·도착지 거리 계산에 같이 씀 */
 function num(v){ var n=parseFloat(v); return isFinite(n)?n:NaN; }
 function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
 function btn(t,cls,fn){ var b=el("button",cls||"btn",t); b.type="button"; if(fn) b.onclick=fn; return b; }
@@ -9413,6 +9414,15 @@ function guessMap(head){
 }
 window.TKYB={calcTrip:calcTrip,monthAgg:monthAgg,readRows:readRows,guessMap:guessMap,parseDT:parseDT,R:R};
 
+/* ---------- 출발지·도착지 거리(Tmap — 통학차량 노선도와 같은 키) ---------- */
+function tm(){ var t=window.TKTMAP; if(!t) throw new Error("지도 키를 찾지 못했어요."); return t; }
+function poi(q){ var t=tm(); return fetch(t.api+"pois?version=1&format=json&searchKeyword="+encodeURIComponent(q)+"&resCoordType=WGS84GEO&reqCoordType=WGS84GEO&count=7&centerLat=35.2280&centerLon=128.6811&appKey="+t.key)
+  .then(function(r){ return r.ok&&r.status!==204?r.json():null; }).then(function(d){ return ((d&&d.searchPoiInfo&&d.searchPoiInfo.pois.poi)||[]).map(function(p){ var na=p.newAddressList&&p.newAddressList.newAddress&&p.newAddressList.newAddress[0];
+    return {name:p.name,lat:parseFloat(p.noorLat),lng:parseFloat(p.noorLon),addr:na&&na.fullAddressRoad||[p.upperAddrName,p.middleAddrName,p.lowerAddrName,p.detailAddrName].filter(Boolean).join(" ")}; }); }); }
+function route(a,b){ var t=tm(); return fetch(t.api+"routes?version=1&format=json&appKey="+t.key,{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({startX:String(a.lng),startY:String(a.lat),endX:String(b.lng),endY:String(b.lat),reqCoordType:"WGS84GEO",resCoordType:"WGS84GEO",searchOption:0,trafficInfo:"N"})})
+  .then(function(r){ if(!r.ok) throw new Error("길찾기에 실패했어요."); return r.json(); }).then(function(d){ if(!d.features||!d.features.length) throw new Error("길을 찾지 못했어요."); return (d.features[0].properties.totalDistance||0)/1000; }); }
+
 /* ---------- 화면 ---------- */
 var CSS=".yb .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}"+
 ".yb .tabs{display:flex;gap:4px;background:var(--surface-3);border-radius:10px;padding:4px;width:max-content;max-width:100%;margin:10px 0 14px}"+
@@ -9427,7 +9437,9 @@ var CSS=".yb .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:
 ".yb .box h4{margin:0 0 8px;font-size:15px}.yb .sum{font-size:22px;font-weight:800;color:var(--accent-ink)}"+
 ".yb table{border-collapse:collapse;width:100%;font-size:13px}.yb th,.yb td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}"+
 ".yb th{background:var(--surface-3)}.yb td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.yb tr.tot td{font-weight:800;background:var(--surface-2)}"+
-".yb .why{color:var(--muted);font-size:12.5px}.yb .wrap{overflow-x:auto}";
+".yb .why{color:var(--muted);font-size:12.5px}.yb .wrap{overflow-x:auto}"+
+".yb .pl{position:relative}.yb .sug{position:absolute;left:0;right:0;top:100%;z-index:9;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 24px rgba(15,23,42,.16);padding:4px;max-height:260px;overflow:auto}.yb .sug:empty{display:none}"+
+".yb .sug button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:7px;padding:6px 8px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}.yb .sug button:hover{background:var(--accent-soft)}.yb .sug small{display:block;color:var(--muted);font-size:11.5px}";
 function build(root){
   if(!document.getElementById("yb-css")){ var s=document.createElement("style"); s.id="yb-css"; s.textContent=CSS; document.head.appendChild(s); }
   var trips=lsGet("yb.trips",[]); function save(){ lsSet("yb.trips",trips); }
@@ -9451,11 +9463,32 @@ function build(root){
   function chk(label,key,redraw){ var l=el("label","c"), c=el("input"); c.type="checkbox"; c.checked=!!T[key];
     c.onchange=function(){ T[key]=c.checked; redraw?one():res(); }; l.appendChild(c); l.appendChild(document.createTextNode(label)); return l; }
   var rbox;
+  function place(label,key){ var l=el("label","f pl",label), i=el("input"), sg=el("div","sug"), tmr; i.placeholder="학교·기관 이름이나 주소"; i.value=T[key]?T[key].name:""; l.appendChild(i); l.appendChild(sg);
+    i.oninput=function(){ T[key]=null; T.oneway=null; clearTimeout(tmr); var q=i.value.trim(); if(q.length<2){ sg.innerHTML=""; return; }
+      tmr=setTimeout(function(){ try{ poi(q).then(function(ps){ sg.innerHTML=""; if(i.value.trim()!==q) return;
+        if(!ps.length){ sg.appendChild(el("div","why","찾은 곳이 없어요.")); return; }
+        ps.forEach(function(p){ var b=el("button"); b.type="button"; b.appendChild(el("b",null,p.name)); b.appendChild(el("small",null,p.addr));
+          b.onclick=function(){ T[key]=p; i.value=p.name; sg.innerHTML=""; if(key==="from") lsSet("yb.from",p); }; sg.appendChild(b); }); }).catch(function(){ sg.innerHTML=""; }); }catch(e){ msg(e.message,"bad"); } },300); };
+    i.onblur=function(){ setTimeout(function(){ sg.innerHTML=""; },200); };
+    return l; }
+  function places(){ if(!T.from) T.from=lsGet("yb.from",null);
+    var bx=el("div","box"); body.appendChild(bx); bx.appendChild(el("h4",null,"출발지·도착지 (선택 — 거리를 자동으로 셈해요)"));
+    var g=el("div","grid"); bx.appendChild(g); g.appendChild(place("출발지","from")); g.appendChild(place("도착지","to"));
+    var row=el("div","row"); bx.appendChild(row); var b=el("button","btn ghost","거리 계산"); b.type="button"; row.appendChild(b); var out=el("span"); row.appendChild(out);
+    function show(){ out.innerHTML=""; if(T.oneway==null) return; var rt=Math.round(T.oneway*2*10)/10;
+      out.appendChild(el("b",null,"왕복 "+rt+"km")); out.appendChild(el("span","why"," (Tmap 자동차 추천 경로, 편도 "+(Math.round(T.oneway*10)/10)+"km)"));
+      if(rt<12&&T.kind==="out") out.appendChild(el("div","why","왕복 12km 미만이에요. 같은 시·군이면 근무지내(관내) 출장이에요."));
+      if(rt>=12&&T.kind!=="out") out.appendChild(el("div","why","왕복 12km 이상이에요. 다른 시·군이면 근무지외(관외) 출장이에요. 같은 시·군 안이면 관내로 둬요.")); }
+    b.onclick=function(){ if(!T.from||!T.to){ msg("출발지와 도착지를 검색해서 목록에서 골라 주세요.","warn"); return; }
+      out.textContent="길을 찾는 중이에요…"; try{ route(T.from,T.to).then(function(km){ T.oneway=km; if(T.own||T.kind==="out") T.km=Math.round(km*2*10)/10; one(); msg("거리를 채웠어요."+(T.kind==="out"&&!T.own?" 자가용을 썼으면 아래 '자가용' 칸을 체크하세요.":""),"ok"); })
+        .catch(function(e){ out.textContent=""; msg(e.message||"길찾기에 실패했어요.","bad"); }); }catch(e){ out.textContent=""; msg(e.message,"bad"); } };
+    show(); }
   function one(){ body.innerHTML="";
     var g=el("div","grid"); body.appendChild(g);
     g.appendChild(inp("출장자","who","text",{placeholder:"이름"}));
     g.appendChild(inp("출장 날짜(시작일)","date","date"));
     g.appendChild(sel("구분","kind",[["in","근무지내(관내) — 같은 시·군 또는 왕복 12km 미만"],["out","근무지외(관외)"]],true));
+    places();
     if(T.kind!=="out"){
       g.appendChild(sel("출장 시간","long",[["true","4시간 이상"],["false","4시간 미만"]]));
       var c=el("div","row"); body.appendChild(c); c.appendChild(chk("공용차량(학교 차량·임차 차량)을 탔어요 — 1만 원 빼요","car"));
@@ -9490,7 +9523,7 @@ function build(root){
       if(edit>=0){ trips[edit]=t; edit=-1; } else trips.push(t);
       save(); month=t.date.slice(0,7); tabs(); one(); msg(t.who+" "+t.date+" 출장을 한 달 정산에 담았어요.","ok"); };
     if(edit>=0){ var x=el("button","btn ghost","고치기 그만두기"); x.type="button"; x.onclick=function(){ edit=-1; tab="month"; draw(); }; bar.appendChild(x); }
-    var r=el("button","btn ghost","새로 입력"); r.type="button"; r.onclick=function(){ edit=-1; T={kind:T.kind,grade:"o",region:"other",days:1,carDays:0,meals:0,nights:0,friend:0,fuel:"휘발유",date:T.date,long:true}; one(); }; bar.appendChild(r);
+    var r=el("button","btn ghost","새로 입력"); r.type="button"; r.onclick=function(){ edit=-1; T={kind:T.kind,grade:"o",region:"other",days:1,carDays:0,meals:0,nights:0,friend:0,fuel:"휘발유",date:T.date,long:true,from:T.from}; one(); }; bar.appendChild(r);
   }
   function res(){ if(!rbox) return; var t=JSON.parse(JSON.stringify(T)); t.long=String(t.long)!=="false"; var c=calcTrip(t);
     rbox.innerHTML=""; rbox.appendChild(el("h4",null,"이 출장의 여비"));
@@ -9553,8 +9586,9 @@ function build(root){
       month=ms[ms.length-1]; msg("출장 "+got.trips.length+"건을 넣었어요. 관외 출장은 운임·숙박비를 ‘고치기’로 채워 주세요.","ok"); draw(); };
     prev();
   }
-  function desc(t){ if(t.kind!=="out") return (t.long?"4시간 이상":"4시간 미만")+(t.car?" · 공용차량":"");
-    return t.days+"일"+(t.nights?" "+t.nights+"박":"")+(num(t.carDays)?" · 공용차량 "+t.carDays+"일":"")+(num(t.meals)?" · 식사 제공 "+t.meals+"끼":"")+(t.own?" · 자가용":""); }
+  function desc(t){ var pl=t.from&&t.to?" · "+t.from.name+"→"+t.to.name+(t.oneway!=null?" 왕복 "+(Math.round(t.oneway*20)/10)+"km":""):"";
+    if(t.kind!=="out") return (t.long?"4시간 이상":"4시간 미만")+(t.car?" · 공용차량":"")+pl;
+    return t.days+"일"+(t.nights?" "+t.nights+"박":"")+(num(t.carDays)?" · 공용차량 "+t.carDays+"일":"")+(num(t.meals)?" · 식사 제공 "+t.meals+"끼":"")+(t.own?" · 자가용":"")+pl; }
   function list(){
     var idx=[]; trips.forEach(function(t,i){ if(t.date.slice(0,7)===month) idx.push(i); });
     idx.sort(function(a,b){ return (trips[a].who+trips[a].date).localeCompare(trips[b].who+trips[b].date); });

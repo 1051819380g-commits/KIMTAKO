@@ -9359,7 +9359,7 @@ function calcTrip(t){
   add("식비",R.meal*d-R.mealCut*ml, comma(R.meal)+"원×"+d+"일"+(ml?" − 제공 "+ml+"끼×"+comma(R.mealCut)+"원":""));
   var fare=num(t.fare), fw=fare?"대중교통 실비 "+comma(fare)+"원":"";
   if(t.own&&num(t.km)){ var ef=R.eff[t.fuel]||R.eff["휘발유"], f=Math.floor(num(t.km)*num(t.price)/ef);
-    fare+=f; fw=(fw?fw+" + ":"")+"자가용 연료비 "+num(t.km)+"km×"+comma(num(t.price))+"원÷"+ef+" = "+comma(f)+"원"; }
+    fare+=f; fw=(fw?fw+" + ":"")+"자가용 연료비 "+num(t.km)+"km×"+num(t.price).toLocaleString("ko-KR")+"원÷"+ef+" = "+comma(f)+"원"; }
   var toll=num(t.toll); if(toll){ fare+=toll; fw=(fw?fw+" + ":"")+"통행료·주차료 "+comma(toll)+"원"; }
   if(fare) add("운임",fare,fw);
   var n=Math.max(num(t.nights),0), fn=Math.min(Math.max(num(t.friend),0),n), pn=n-fn;

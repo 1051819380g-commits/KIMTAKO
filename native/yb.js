@@ -104,6 +104,11 @@ function route(a,b){ var t=tm(); return fetch(t.api+"routes?version=1&format=jso
 var SIDO=[["서울","01"],["경기","02"],["강원","03"],["충북","04"],["충남","05"],["전북","06"],["전남","20"],["광주","20"],["경북","08"],["경남","09"],["부산","10"],["제주","11"],["대구","14"],["인천","15"],["대전","17"],["울산","18"],["세종","19"]];
 function sidoOf(up){ up=String(up||""); for(var i=0;i<SIDO.length;i++) if(up.indexOf(SIDO[i][0])===0) return SIDO[i]; return null; }
 var PROD={"휘발유":"B027","하이브리드":"B027","경유":"D047","LPG":"K015"};
+/* 매일 정오 저장해 둔 값(tools/oil/<연도>.json, 저장소 .github/workflows/oil.yml) — 출장 시작일 값이 있으면 이것을 먼저 쓴다 */
+var HIST={};
+function oilDay(date,sido,fuel){ var y=String(date||"").slice(0,4); if(!/^\d{4}$/.test(y)) return Promise.resolve(null);
+  return (HIST[y]||(HIST[y]=fetch("tools/oil/"+y+".json",{cache:"no-cache"}).then(function(r){ return r.ok?r.json():{}; }).catch(function(){ return {}; })))
+    .then(function(d){ var v=d[date]&&d[date][sido]&&d[date][sido][PROD[fuel]||"B027"]; return v?{price:v,date:date,saved:1}:null; }); }
 function oil(sido,fuel){ return fetch("/api/oil?sido="+sido+"&prod="+(PROD[fuel]||"B027")).then(function(r){ return r.json().catch(function(){ return {error:"유가 중계에 연결하지 못했어요."}; }); })
   .then(function(d){ if(d.error) throw new Error(d.error); return d; }); }
 
@@ -193,9 +198,9 @@ function build(root){
         g3.appendChild(inp("출장 시작일 유가(원/ℓ, 오피넷)","price","number",{min:0}));
         var or=el("div","row"); body.appendChild(or); var ob=el("button","btn ghost","오피넷 유가 가져오기"); ob.type="button"; or.appendChild(ob); var on=el("span","why",T.priceNote||""); or.appendChild(on);
         ob.onclick=function(){ var sd=sidoOf(T.from&&T.from.up)||["경남","09"]; on.textContent="가져오는 중이에요…";
-          oil(sd[1],T.fuel||"휘발유").then(function(d){ T.price=d.price; var td=d.date;
-            T.priceNote="오피넷 "+(d.name||sd[0])+" 평균 "+(T.fuel||"휘발유")+(T.fuel==="하이브리드"?"(휘발유 값)":"")+" "+Number(d.price).toLocaleString("ko-KR")+"원 ("+td+" 현재값"+(T.from&&T.from.up?", 출발지 시·도":", 출발지를 안 골라 경남")+")"
-              +(T.date&&T.date!==td?" — 출장 시작일("+T.date+")과 날짜가 달라요. 그날 유가로 고쳐 쓰세요.":"");
+          oilDay(T.date,sd[1],T.fuel||"휘발유").then(function(h){ return h||oil(sd[1],T.fuel||"휘발유"); }).then(function(d){ T.price=d.price; var td=d.date;
+            T.priceNote="오피넷 "+sd[0]+" 평균 "+(T.fuel||"휘발유")+(T.fuel==="하이브리드"?"(휘발유 값)":"")+" "+Number(d.price).toLocaleString("ko-KR")+"원 ("+td+(d.saved?" 정오 저장값":" 현재값")+(T.from&&T.from.up?", 출발지 시·도":", 출발지를 안 골라 경남")+")"
+              +(T.date&&T.date!==td?" — 출장 시작일("+T.date+") 값이 저장돼 있지 않아 오늘 값을 넣었어요. 그날 유가로 고쳐 쓰세요.":"");
             one(); }).catch(function(e){ on.textContent=""; msg(e.message,"bad"); }); }; }
       body.appendChild(el("h4",null,"숙박"));
       var g4=el("div","grid"); body.appendChild(g4);

@@ -95,10 +95,17 @@ window.TKYB={calcTrip:calcTrip,monthAgg:monthAgg,readRows:readRows,guessMap:gues
 function tm(){ var t=window.TKTMAP; if(!t) throw new Error("지도 키를 찾지 못했어요."); return t; }
 function poi(q){ var t=tm(); return fetch(t.api+"pois?version=1&format=json&searchKeyword="+encodeURIComponent(q)+"&resCoordType=WGS84GEO&reqCoordType=WGS84GEO&count=7&centerLat=35.2280&centerLon=128.6811&appKey="+t.key)
   .then(function(r){ return r.ok&&r.status!==204?r.json():null; }).then(function(d){ return ((d&&d.searchPoiInfo&&d.searchPoiInfo.pois.poi)||[]).map(function(p){ var na=p.newAddressList&&p.newAddressList.newAddress&&p.newAddressList.newAddress[0];
-    return {name:p.name,lat:parseFloat(p.noorLat),lng:parseFloat(p.noorLon),addr:na&&na.fullAddressRoad||[p.upperAddrName,p.middleAddrName,p.lowerAddrName,p.detailAddrName].filter(Boolean).join(" ")}; }); }); }
+    return {name:p.name,up:p.upperAddrName||"",lat:parseFloat(p.noorLat),lng:parseFloat(p.noorLon),addr:na&&na.fullAddressRoad||[p.upperAddrName,p.middleAddrName,p.lowerAddrName,p.detailAddrName].filter(Boolean).join(" ")}; }); }); }
 function route(a,b){ var t=tm(); return fetch(t.api+"routes?version=1&format=json&appKey="+t.key,{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({startX:String(a.lng),startY:String(a.lat),endX:String(b.lng),endY:String(b.lat),reqCoordType:"WGS84GEO",resCoordType:"WGS84GEO",searchOption:0,trafficInfo:"N"})})
   .then(function(r){ if(!r.ok) throw new Error("길찾기에 실패했어요."); return r.json(); }).then(function(d){ if(!d.features||!d.features.length) throw new Error("길을 찾지 못했어요."); return (d.features[0].properties.totalDistance||0)/1000; }); }
+
+/* 오피넷 시도별 평균 유가(현재) — 체크리스트 사이트의 /api/oil 중계(키는 Cloudflare 설정 값) */
+var SIDO=[["서울","01"],["경기","02"],["강원","03"],["충북","04"],["충남","05"],["전북","06"],["전남","20"],["광주","20"],["경북","08"],["경남","09"],["부산","10"],["제주","11"],["대구","14"],["인천","15"],["대전","17"],["울산","18"],["세종","19"]];
+function sidoOf(up){ up=String(up||""); for(var i=0;i<SIDO.length;i++) if(up.indexOf(SIDO[i][0])===0) return SIDO[i]; return null; }
+var PROD={"휘발유":"B027","하이브리드":"B027","경유":"D047","LPG":"K015"};
+function oil(sido,fuel){ return fetch("/api/oil?sido="+sido+"&prod="+(PROD[fuel]||"B027")).then(function(r){ return r.json().catch(function(){ return {error:"유가 중계에 연결하지 못했어요."}; }); })
+  .then(function(d){ if(d.error) throw new Error(d.error); return d; }); }
 
 /* ---------- 화면 ---------- */
 var CSS=".yb .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}"+
@@ -133,7 +140,7 @@ function build(root){
 
   function inp(label,key,type,attrs){ var l=el("label","f",label), i=el("input"); i.type=type||"text"; i.value=T[key]==null?"":T[key];
     if(attrs) for(var a in attrs) i.setAttribute(a,attrs[a]);
-    i.oninput=function(){ T[key]=type==="number"?num(i.value):i.value; res(); }; l.appendChild(i); return l; }
+    i.oninput=function(){ T[key]=type==="number"?num(i.value):i.value; if(key==="price") T.priceNote=""; res(); }; l.appendChild(i); return l; }
   function sel(label,key,opts,redraw){ var l=el("label","f",label), s=el("select");
     opts.forEach(function(o){ var op=el("option",null,o[1]); op.value=o[0]; if(String(T[key])===String(o[0])) op.selected=true; s.appendChild(op); });
     s.onchange=function(){ T[key]=s.value; redraw?one():res(); }; l.appendChild(s); return l; }
@@ -183,7 +190,13 @@ function build(root){
       if(T.own){ var g3=el("div","grid"); body.appendChild(g3);
         g3.appendChild(inp("왕복 거리(km)","km","number",{min:0}));
         g3.appendChild(sel("유종","fuel",Object.keys(R.eff).map(function(k){ return [k,k+" (연비 "+R.eff[k]+")"]; })));
-        g3.appendChild(inp("출장 시작일 유가(원/ℓ, 오피넷)","price","number",{min:0})); }
+        g3.appendChild(inp("출장 시작일 유가(원/ℓ, 오피넷)","price","number",{min:0}));
+        var or=el("div","row"); body.appendChild(or); var ob=el("button","btn ghost","오피넷 유가 가져오기"); ob.type="button"; or.appendChild(ob); var on=el("span","why",T.priceNote||""); or.appendChild(on);
+        ob.onclick=function(){ var sd=sidoOf(T.from&&T.from.up)||["경남","09"]; on.textContent="가져오는 중이에요…";
+          oil(sd[1],T.fuel||"휘발유").then(function(d){ T.price=d.price; var td=d.date;
+            T.priceNote="오피넷 "+(d.name||sd[0])+" 평균 "+(T.fuel||"휘발유")+(T.fuel==="하이브리드"?"(휘발유 값)":"")+" "+Number(d.price).toLocaleString("ko-KR")+"원 ("+td+" 현재값"+(T.from&&T.from.up?", 출발지 시·도":", 출발지를 안 골라 경남")+")"
+              +(T.date&&T.date!==td?" — 출장 시작일("+T.date+")과 날짜가 달라요. 그날 유가로 고쳐 쓰세요.":"");
+            one(); }).catch(function(e){ on.textContent=""; msg(e.message,"bad"); }); }; }
       body.appendChild(el("h4",null,"숙박"));
       var g4=el("div","grid"); body.appendChild(g4);
       g4.appendChild(inp("숙박 박수","nights","number",{min:0}));

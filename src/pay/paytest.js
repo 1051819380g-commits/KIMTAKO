@@ -21,6 +21,14 @@ assert.strictEqual(F.lookupGanise(12000000,1),2218400);
 set('chkMeal',{checked:true}); set('valMeal',{value:'160000'}); set('numTaxKids',{value:'1'});
 const t=F.computeIncomeTax('staff',2660000); // 과세 2,500,000 → 35,600 − 20,830 = 14,770
 assert.strictEqual(t.incomeTax,14770); assert.strictEqual(t.localTax,1470);
+// 명세서 재현: 총액 2,738,490 · 정액급식비 과세 · 그 밖의 비과세 30,000 · 가족 1명 · 100% → 2,708,490 줄 → 48,250 / 4,820
+set('numTaxKids',{value:'0'}); set('chkMealTaxed',{checked:true}); set('valOtherNonTax',{value:'30000'}); set('numTaxFamily',{value:'1'}); set('selTaxRate',{value:'100'});
+let u=F.computeIncomeTax('staff',2738490); assert.strictEqual(u.incomeTax,48250); assert.strictEqual(u.localTax,4820);
+set('selTaxRate',{value:'80'}); u=F.computeIncomeTax('staff',2738490); assert.strictEqual(u.incomeTax,38600);
+// 가족 칸 비우면 가족수당(배우자)으로 2명, 식대 비과세 → 2,578,490 줄 2명 31,000
+set('chkMealTaxed',{checked:false}); set('valOtherNonTax',{value:'0'}); set('numTaxFamily',{value:''}); set('selTaxRate',{value:'100'}); set('chkFamilySpouse',{checked:true});
+u=F.computeIncomeTax('staff',2738490); assert.strictEqual(u.incomeTax,31000);
+set('chkFamilySpouse',{checked:false}); set('chkMeal',{checked:true});
 // 2~4) 시간외: 9급 단가 10,949(지침 예시), 정액분 9급 109,490 / 8급 121,130 / 7급 123,680 / 6급 136,920 / 5급 160,530
 assert.strictEqual(Math.floor(F.getOvertimeHourlyRate('staff','9',9999)),10949);
 [['9',109490],['8',121130],['7',123680],['6',136920],['5',160530]].forEach(([g,v])=>assert.strictEqual(F.getOvertimeFixedDefault('staff',g,1),v,'fix '+g));

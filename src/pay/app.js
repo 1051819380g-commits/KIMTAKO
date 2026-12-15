@@ -1646,16 +1646,20 @@ if (window.ratesConfigUsedFallback) {
     function computeIncomeTax(type, totalPay) {
       const mealChk = document.getElementById('chkMeal');
       const mealVal = parseInt(document.getElementById('valMeal')?.value) || 0;
-      const nonTaxableMeal = mealChk?.checked ? Math.min(mealVal, 200000) : 0;
-      const monthlyTaxable = Math.max(totalPay - nonTaxableMeal, 0);
+      const mealTaxed = document.getElementById('chkMealTaxed')?.checked ?? false; // 식사를 제공받으면 식대도 과세(시행령 제17조의2)
+      const nonTaxableMeal = mealChk?.checked && !mealTaxed ? Math.min(mealVal, 200000) : 0;
+      const otherNonTax = Math.max(parseInt(document.getElementById('valOtherNonTax')?.value) || 0, 0);
+      const monthlyTaxable = Math.max(totalPay - nonTaxableMeal - otherNonTax, 0);
       const spouseChecked = document.getElementById('chkFamilySpouse')?.checked ?? false;
       const children = parseInt(document.getElementById('numFamilyChildren')?.value) || 0;
       const others = parseInt(document.getElementById('numFamilyOthers')?.value) || 0;
-      const dependents = 1 + (spouseChecked ? 1 : 0) + children + others;
+      const famInput = parseInt(document.getElementById('numTaxFamily')?.value);   // 비우면 가족수당 입력으로 셈
+      const dependents = famInput >= 1 ? famInput : 1 + (spouseChecked ? 1 : 0) + children + others;
       const kids = Math.max(parseInt(document.getElementById('numTaxKids')?.value) || 0, 0); // 8세 이상 20세 이하 자녀
       let tax = lookupGanise(monthlyTaxable, dependents);
       if (kids > 0) tax -= kids === 1 ? 20830 : kids === 2 ? 45830 : 45830 + (kids - 2) * 33330;
-      const monthlyIncomeTax = Math.max(tax, 0);
+      const rate = parseInt(document.getElementById('selTaxRate')?.value) || 100; // 원천징수 비율 80·100·120%(시행령 제194조①)
+      const monthlyIncomeTax = Math.floor(Math.max(tax, 0) * rate / 100 / 10) * 10;
       const localTax = Math.floor(monthlyIncomeTax * 0.1 / 10) * 10; // 지방소득세 = 소득세의 10%, 10원 미만 버림
       return { incomeTax: monthlyIncomeTax, localTax };
     }

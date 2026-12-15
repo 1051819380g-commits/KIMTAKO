@@ -16,9 +16,10 @@ export async function onRequestGet({ request, env }) {
   try {
     r = await fetch("https://www.opinet.co.kr/api/avgSidoPrice.do?out=json&sido=" + sido + "&prodcd=" + prod + "&certkey=" + encodeURIComponent(env.OPINET_KEY));
   } catch (e) { return json({ error: "오피넷에 연결하지 못했어요." }, 502); }
-  let d; try { d = JSON.parse(await r.text()); } catch (e) { return json({ error: "오피넷 응답을 읽지 못했어요." }, 502); }
+  const raw = await r.text(), peek = "HTTP " + r.status + " " + raw.replace(/\s+/g, " ").slice(0, 200).split(env.OPINET_KEY).join("(키)");
+  let d; try { d = JSON.parse(raw); } catch (e) { return json({ error: "오피넷 응답을 읽지 못했어요.", peek }, 502); }
   const oil = ((d && d.RESULT && d.RESULT.OIL) || []).find(o => o.SIDOCD === sido && o.PRODCD === prod) || ((d && d.RESULT && d.RESULT.OIL) || [])[0];
-  if (!oil || !oil.PRICE) return json({ error: "오피넷에서 값을 받지 못했어요(키 확인)." }, 502);
+  if (!oil || !oil.PRICE) return json({ error: "오피넷에서 값을 받지 못했어요(키 확인).", peek }, 502);
   const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const out = { sido, name: oil.SIDONM || "", prod, price: Number(oil.PRICE), diff: Number(oil.DIFF || 0), date: kst };
   await cache.put(ck, new Response(JSON.stringify(out), { headers: { "cache-control": "max-age=3600" } }));

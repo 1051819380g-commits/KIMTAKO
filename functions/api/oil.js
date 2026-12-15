@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
   if (hit) return json(await hit.json());
   let r;
   try {
-    r = await fetch("https://www.opinet.co.kr/api/avgSidoPrice.do?out=json&sido=" + sido + "&prodcd=" + prod + "&certkey=" + encodeURIComponent(String(env.OPINET_KEY).trim()));
+    r = await fetch("https://www.opinet.co.kr/api/avgSidoPrice.do?out=json&sido=" + sido + "&prodcd=" + prod + "&certkey=" + encodeURIComponent(String(env.OPINET_KEY).trim()) + "&code=" + encodeURIComponent(String(env.OPINET_KEY).trim()));
   } catch (e) { return json({ error: "오피넷에 연결하지 못했어요." }, 502); }
   const raw = await r.text(), peek = "HTTP " + r.status + " " + raw.replace(/\s+/g, " ").slice(0, 200).split(String(env.OPINET_KEY).trim()).join("(키)");
   let d; try { d = JSON.parse(raw); } catch (e) { return json({ error: "오피넷 응답을 읽지 못했어요.", peek }, 502); }

@@ -492,6 +492,14 @@ footer details summary{cursor:pointer;color:var(--ink-2);font-weight:500}
 .ckcalgrp .pill[aria-pressed="true"],:root:root .ckcalgrp .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent-ink);font-weight:700}
 .ckcalcat .pill.ckcg,:root .ckcalcat .pill.ckcg[aria-pressed="true"]{font-size:12.5px;padding:3px 10px;line-height:1.5;cursor:pointer;background:var(--cgbg);border-color:var(--cgb);color:var(--cgfg);font-weight:700}
 :root .ckcalcat .pill.offc{--cgbg:transparent;--cgfg:var(--muted);--cgb:var(--line);text-decoration:line-through}
+/* 12-16 분야 줄은 한 줄로: 넘치면 옆으로 밀어 보기. '전체' 칸은 줄 이름 옆 고정 */
+.ckcalcat{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;align-items:center;padding-bottom:2px}
+.ckcalcat>*{flex:none}
+.ckcalcat .pill.ckcg .n{font-size:11px;opacity:.7;font-weight:500}
+.ckcgall{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:3px 8px 3px 4px;margin-right:2px;border-right:1px solid var(--line);cursor:pointer;white-space:nowrap}
+:root .ckcalcat{padding-left:0}:root .ckcalcat .ckcalrowh{position:sticky;left:0;top:auto;z-index:1;width:44px;align-self:stretch;display:flex;align-items:center;background:var(--surface,var(--bg))}
+.ckcgall{position:sticky;left:44px;z-index:1;background:var(--surface,var(--bg))}
+.ckcgall input{margin:0;width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ckcg{--cgbg:rgba(255,255,255,.06);--cgb:rgba(255,255,255,.14)}
  :root:not([data-theme="light"]) .ckcg.c0{--cgfg:#93B4FF}:root:not([data-theme="light"]) .ckcg.c1{--cgfg:#C4A8FF}:root:not([data-theme="light"]) .ckcg.c2{--cgfg:#7EE0A0}:root:not([data-theme="light"]) .ckcg.c3{--cgfg:#FDB48A}:root:not([data-theme="light"]) .ckcg.c4{--cgfg:#F59AC9}:root:not([data-theme="light"]) .ckcg.c5{--cgfg:#7DD6E6}:root:not([data-theme="light"]) .ckcg.c6{--cgfg:#E8C46E}:root:not([data-theme="light"]) .ckcg.c7{--cgfg:#A9D58F}:root:not([data-theme="light"]) .ckcg.c8{--cgfg:#90CAF9}:root:not([data-theme="light"]) .ckcg.c9{--cgfg:#B39DDB}:root:not([data-theme="light"]) .ckcg.c10{--cgfg:#80CBC4}:root:not([data-theme="light"]) .ckcg.c11{--cgfg:#B0BEC5}:root:not([data-theme="light"]) .ckcg.c12{--cgfg:#C5E1A5}:root:not([data-theme="light"]) .ckcg.c13{--cgfg:#EF9A9A}:root:not([data-theme="light"]) .ckcg.c14{--cgfg:#FFCC80}}
 :root[data-theme="dark"] .ckcg{--cgbg:rgba(255,255,255,.06);--cgb:rgba(255,255,255,.14)}
@@ -2089,14 +2097,16 @@ function ckCalFilter(d,redraw){
     if(gsel&&g[0]!==gsel) return;
     var cs=g[1].filter(function(c){ return ckCalL().some(function(x){ return x.cat===c; }); }); if(!cs.length) return;
     var chips=el("div","ckpick ckcalcat"); chips.appendChild(el("span","ckcalrowh",g[0]));
+    /* 12-16 '전체' 칸: 줄 이름 옆 고정 자리. 다 켜짐=체크, 일부=반쯤, 다 꺼짐=빈칸. 누르면 다 켜짐이면 다 끄고, 아니면 다 켠다 */
+    var non=cs.filter(function(c){ return off.indexOf(c)<0; }).length, al=el("label","ckcgall"), cb=document.createElement("input"); cb.type="checkbox";
+    cb.checked=non===cs.length; cb.indeterminate=non>0&&non<cs.length; al.title="이 줄 분야를 한꺼번에 켜고 꺼요";
+    cb.onchange=function(){ var o=(CK.coff||[]).filter(function(c){ return cs.indexOf(c)<0; }); CK.coff=non===cs.length?o.concat(cs):o; ckSave(); redraw(); };
+    al.appendChild(cb); al.appendChild(document.createTextNode("전체")); chips.appendChild(al);
     cs.forEach(function(c){
       var n=ckCalL().filter(function(x){ return x.cat===c; }).length;
-      var on=off.indexOf(c)<0, b=el("button","pill ckcg c"+CKCATS.indexOf(c)+(on?"":" offc"),(on?"✓ ":"")+c+" "+n); b.type="button"; b.setAttribute("aria-pressed",on?"true":"false");
+      var on=off.indexOf(c)<0, b=el("button","pill ckcg c"+CKCATS.indexOf(c)+(on?"":" offc"),c); b.appendChild(el("span","n",String(n))); b.type="button"; b.setAttribute("aria-pressed",on?"true":"false");
       b.title=on?"누르면 이 분야 일정을 숨겨요":"누르면 이 분야 일정을 다시 보여요";
       b.onclick=function(){ var o=(CK.coff||[]).slice(), i=o.indexOf(c); if(i<0) o.push(c); else o.splice(i,1); CK.coff=o; ckSave(); redraw(); }; chips.appendChild(b); });
-    if(cs.some(function(c){ return off.indexOf(c)<0; })){ var none=el("button","pill","모두 끄기"); none.type="button"; none.title="이 줄 분야를 모두 끄고, 보고 싶은 분야만 다시 켜세요";
-      none.onclick=function(){ CK.coff=(CK.coff||[]).filter(function(c){ return cs.indexOf(c)<0; }).concat(cs); ckSave(); redraw(); }; chips.appendChild(none); }
-    if(off.some(function(c){ return cs.indexOf(c)>=0; })){ var all=el("button","pill","모두 켜기"); all.type="button"; all.onclick=function(){ CK.coff=(CK.coff||[]).filter(function(c){ return cs.indexOf(c)<0; }); ckSave(); redraw(); }; chips.appendChild(all); }
     d.appendChild(chips);
   });
 }
@@ -3641,7 +3651,7 @@ function refPop(title,pr,link,draw){
 <script>/* 처음 여는 사람에게 버튼을 하나씩 밝혀 보여 주는 튜토리얼. 보이지 않는 단추는 건너뛴다 */
 function ckMonTour(){   /* 월간 달력 안내 — 처음 열 때 1회, '사용법'으로 다시 */
   ckTour([
-    [".ckcalcat","분야 켜고 끄기","분야를 누르면 그 분야 일정을 달력에서 숨기거나 다시 보여요. '모두 끄기' 뒤에 보고 싶은 분야만 켜도 돼요."],
+    [".ckcalcat","분야 켜고 끄기","분야를 누르면 그 분야 일정을 달력에서 숨기거나 다시 보여요. 줄 앞 '전체'로 한꺼번에 끈 뒤 보고 싶은 분야만 켜도 돼요."],
     [".ckmonopt","연간 일정 통째로 끄기","체크를 풀면 연간 업무달력 일정을 모두 숨기고 내 업무 일정만 봐요."],
     [".ckmgrid","끌어서 날짜에 넣기","일정을 눌러 끈 채로 원하는 날짜 칸에 놓으면 그날로 정해져요. 앞뒤 기한이 있는 단계도 따라 옮겨지고, 달력 밖에 놓으면 빠져요."],
     ["details.ckmcal:not(.ckmnx)>summary","날짜 미정 연간 일정","달만 정해진 연간 일정이에요. 제목을 누르면 접고 펼치고, 일정을 끌어 날짜 칸에 놓을 수 있어요."],
@@ -3943,6 +3953,7 @@ details[open]>:not(summary){animation:ckv2fade .22s ease}
 /* ── 3단계: 화면별 다듬기 ── */
 /* 분야 칩: 색 상자 대신 흰 바탕 + 색 점 */
 :root:root .ckcalcat .pill.ckcg,:root:root .ckcalcat .pill.ckcg[aria-pressed]{background:var(--surface);border:1px solid var(--line);color:var(--ink-2);font-weight:500;border-radius:999px;padding:4px 11px 4px 9px;display:inline-flex;align-items:center;gap:6px}
+:root:root .ckcalcat .pill.ckcg,:root:root .ckcalcat .pill.ckcg[aria-pressed]{padding:4px 9px 4px 8px;gap:5px}.ckcalcat.ckpick{gap:5px}
 .ckcalcat .pill.ckcg::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cgfg,var(--accent));flex:none}
 .ckcalcat .pill.ckcg:hover{border-color:var(--line-strong)}
 .ckcalcat .pill.ckcg.offc{color:var(--muted);opacity:.55}

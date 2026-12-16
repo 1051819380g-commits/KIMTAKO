@@ -1172,12 +1172,13 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
 .ckglbl{font-size:12px;color:var(--muted);margin-right:2px}
 .ckgsn{font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ckgi mark{background:var(--accent-soft,#fde68a);color:inherit;padding:0 1px;border-radius:2px}
-.ckgw{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0 10px;background:var(--surface-2,var(--surface))}
+.ckgw{padding:4px 0 12px;border-bottom:1px solid var(--line);margin:0 0 6px}
 .ckgwh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:6px}.ckgwh span{font-size:13px;color:var(--muted)}.ckgwh .pill{margin-left:auto}
 .ckgwr{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.ckgwr .ckglbl{flex:none;width:5.2em;padding-top:5px}.ckgwr .ckgpills{flex:1;min-width:0}
 .ckgw .pill.on{background:var(--accent);color:#fff;border-color:var(--accent)}.ckgw .n{margin-left:4px;font-size:11px;opacity:.75}
 @media (max-width:640px){.ckgwr{flex-direction:column;gap:2px}.ckgwr .ckglbl{width:auto;padding:0}.ckgwr .ckgpills{flex-wrap:wrap;overflow:visible}}
-.ckgbar{padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:6px}
+.ckgmore{border:0;background:none;color:var(--accent-ink,var(--accent));font-size:13px;cursor:pointer;padding:4px 6px}
+.ckgbar{padding:4px 0 0}
 .ckgpills{display:flex;flex-wrap:wrap;gap:6px}
 .ckgpills .pill.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .ckgpills .n{margin-left:4px;font-size:11px;opacity:.75}
@@ -2309,25 +2310,22 @@ function ckGmark(box,text,hit){   /* 맞은 낱말에 표시(띄어쓰기 달라
 function ckGian(){
   var d=$("#ckdetail"); d.textContent=""; d.appendChild(el("div","ckcap"));
   d.appendChild(el("h2",null,"기안문 모음"));
-  d.appendChild(el("p","note","경남교육청 업무도움자료·업무흐름도 참고자료·계약실무편람 등에 실린 기안문·품의 예시 "+CKGIAN.length+"건이에요. 하려는 일을 적거나 아래 단추를 누르세요. 펼쳐서 고친 뒤 복사해 쓰면 돼요."));
+  d.appendChild(el("p","note","기안문·품의 예시 "+CKGIAN.length+"건이에요. 찾아서 펼친 뒤 고쳐 복사해 쓰세요."));
   var bar=el("div","ckgbar"), q=el("input");
   q.type="search"; q.className="ckgq"; q.placeholder="무엇을 하려고 하나요? (예: 노트북 구입, 강사 수당 지급, 인사자문위원회 개최)"; q.setAttribute("aria-label","기안문 검색"); q.value=CKGS.q;
   q.oninput=function(){ CKGS.q=q.value; CKGS.open=-1; wclr(); };
   bar.appendChild(q);
   var chips=el("div","ckgchips"); chips.appendChild(el("span","ckglbl","자주 찾는 기안"));
-  CKGCHIP.forEach(function(c){ var b=el("button","pill",c[0]); b.type="button"; b.onclick=function(){ q.value=c[1]; CKGS.q=c[1]; CKGS.open=-1; wclr(); q.focus(); }; chips.appendChild(b); });
-  bar.appendChild(chips);
+  var TOP=["물품 구입","공사","지출 품의","강사 수당","기간제·계약제 채용","위원회 개최"], more=[];   /* 6개만 보이고 나머지는 '더 보기' */
+  CKGCHIP.forEach(function(c){ var b=el("button","pill",c[0]); b.type="button"; b.onclick=function(){ q.value=c[1]; CKGS.q=c[1]; CKGS.open=-1; wclr(); q.focus(); };
+    if(TOP.indexOf(c[0])<0){ b.hidden=true; more.push(b); } chips.appendChild(b); });
+  var mb=el("button","ckgmore","더 보기 ▾"); mb.type="button"; mb.setAttribute("aria-expanded","false");
+  mb.onclick=function(){ var on=mb.getAttribute("aria-expanded")!=="true"; more.forEach(function(b){ b.hidden=!on; }); mb.setAttribute("aria-expanded",String(on)); mb.textContent=on?"접기 ▴":"더 보기 ▾"; chips.appendChild(mb); };
+  chips.appendChild(mb); bar.appendChild(chips);
   var lvs=[], cnt={}; CKGIAN.forEach(function(g){ if(lvs.indexOf(g[0])<0) lvs.push(g[0]); cnt[g[0]]=(cnt[g[0]]||0)+1; });
-  var row=el("div","ckgrow"), pills=el("div","ckgpills"), sel=el("select");
-  [""].concat(lvs).forEach(function(v){ var b=el("button","pill"+(CKGS.lv===v?" on":""),v||"전체"); b.type="button"; if(v) b.appendChild(el("span","n",String(cnt[v])));
-    b.onclick=function(){ CKGS.lv=v; CKGS.cat=""; CKGS.open=-1; CKGS.w1=CKGS.w2=CKGS.w3=""; ckGian(); }; pills.appendChild(b); });
-  sel.setAttribute("aria-label","분야"); sel.appendChild(new Option("분야 전체",""));
-  var cats=[]; CKGIAN.forEach(function(g){ if((!CKGS.lv||g[0]===CKGS.lv)&&cats.indexOf(g[1])<0) cats.push(g[1]); });
-  cats.forEach(function(c){ sel.appendChild(new Option(c,c)); }); sel.value=CKGS.cat;
-  sel.onchange=function(){ CKGS.cat=sel.value; CKGS.open=-1; wclr(); };
-  row.appendChild(el("span","ckglbl","구분")); row.appendChild(pills); row.appendChild(sel); bar.appendChild(row); d.appendChild(bar);
+  d.appendChild(bar);
   var info=el("p","ckgn"), list=el("div","ckglist"); d.appendChild(info); d.appendChild(list);
-  var wz=el("div","ckgw"); d.insertBefore(wz,bar);
+  var wz=el("div","ckgw"); d.insertBefore(wz,info);
   function wclr(){ if(CKGS.w1){ CKGS.w1=CKGS.w2=CKGS.w3=""; wdraw(); } else draw(); }
   function wrow(lb,vals,cur,cnt,set){ var r=el("div","ckgwr"), p=el("div","ckgpills"); r.appendChild(el("span","ckglbl",lb));
     vals.forEach(function(v){ var b=el("button","pill"+(cur===v?" on":""),v); b.type="button"; b.setAttribute("aria-pressed",cur===v?"true":"false"); b.appendChild(el("span","n",String(cnt[v])));
@@ -2336,7 +2334,7 @@ function ckGian(){
   function wpool(){ var p=[]; CKGIAN.forEach(function(g,i){ if(g[0]===CKGS.w1&&g[1]===CKGS.w2) p.push(i); }); return p; }
   function wsteps(p){ var c={}; p.forEach(function(i){ ckGstep(CKGIAN[i]).forEach(function(x){ c[x]=(c[x]||0)+1; }); }); return {c:c, v:CKGSORD.filter(function(x){ return c[x]; })}; }
   function wdraw(){
-    wz.textContent=""; var h=el("div","ckgwh"); h.appendChild(el("b",null,"골라서 찾기")); h.appendChild(el("span",null,"하려는 일과 지금 단계를 차례로 누르면 맞는 기안문을 추천해요"));
+    wz.textContent=""; var h=el("div","ckgwh"); h.appendChild(el("b",null,"골라서 찾기")); h.appendChild(el("span",null,"누르는 대로 좁혀서 추천해요"));
     if(CKGS.w1){ var x=el("button","pill","처음부터"); x.type="button"; x.onclick=function(){ CKGS.w1=CKGS.w2=CKGS.w3=""; wdraw(); }; h.appendChild(x); }
     wz.appendChild(h);
     wrow("① 무슨 일",lvs,CKGS.w1,cnt,function(v){ CKGS.w1=v; CKGS.w2=CKGS.w3=""; });

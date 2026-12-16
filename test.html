@@ -496,10 +496,10 @@ footer details summary{cursor:pointer;color:var(--ink-2);font-weight:500}
 .ckcalcat{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;align-items:center;padding-bottom:2px}
 .ckcalcat>*{flex:none}
 .ckcalcat .pill.ckcg .n{font-size:11px;opacity:.7;font-weight:500}
-.ckcgall{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:3px 8px 3px 4px;margin-right:2px;border-right:1px solid var(--line);cursor:pointer;white-space:nowrap}
-:root .ckcalcat{padding-left:0}:root .ckcalcat .ckcalrowh{position:sticky;left:0;top:auto;z-index:1;width:44px;align-self:stretch;display:flex;align-items:center;background:var(--surface,var(--bg))}
-.ckcgall{position:sticky;left:44px;z-index:1;background:var(--surface,var(--bg))}
-.ckcgall input{margin:0;width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+:root .ckcalcat{padding-left:0}:root .ckcalcat .ckcalrowh{position:sticky;left:0;top:auto;z-index:1;box-shadow:6px 0 0 var(--surface,var(--bg))}
+:root .ckcalcat .ckcgrow{font:inherit;font-size:13px;font-weight:800;padding:3px 12px;border-radius:999px;cursor:pointer;margin-right:4px;border:1.5px solid var(--accent);background:var(--accent);color:#fff}
+:root .ckcalcat .ckcgrow.some{background:var(--surface,var(--bg));color:var(--accent)}
+:root .ckcalcat .ckcgrow.none{background:var(--surface,var(--bg));border-color:var(--line-strong,var(--line));color:var(--muted)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ckcg{--cgbg:rgba(255,255,255,.06);--cgb:rgba(255,255,255,.14)}
  :root:not([data-theme="light"]) .ckcg.c0{--cgfg:#93B4FF}:root:not([data-theme="light"]) .ckcg.c1{--cgfg:#C4A8FF}:root:not([data-theme="light"]) .ckcg.c2{--cgfg:#7EE0A0}:root:not([data-theme="light"]) .ckcg.c3{--cgfg:#FDB48A}:root:not([data-theme="light"]) .ckcg.c4{--cgfg:#F59AC9}:root:not([data-theme="light"]) .ckcg.c5{--cgfg:#7DD6E6}:root:not([data-theme="light"]) .ckcg.c6{--cgfg:#E8C46E}:root:not([data-theme="light"]) .ckcg.c7{--cgfg:#A9D58F}:root:not([data-theme="light"]) .ckcg.c8{--cgfg:#90CAF9}:root:not([data-theme="light"]) .ckcg.c9{--cgfg:#B39DDB}:root:not([data-theme="light"]) .ckcg.c10{--cgfg:#80CBC4}:root:not([data-theme="light"]) .ckcg.c11{--cgfg:#B0BEC5}:root:not([data-theme="light"]) .ckcg.c12{--cgfg:#C5E1A5}:root:not([data-theme="light"]) .ckcg.c13{--cgfg:#EF9A9A}:root:not([data-theme="light"]) .ckcg.c14{--cgfg:#FFCC80}}
 :root[data-theme="dark"] .ckcg{--cgbg:rgba(255,255,255,.06);--cgb:rgba(255,255,255,.14)}
@@ -2096,12 +2096,13 @@ function ckCalFilter(d,redraw){
   CKGROUPS.forEach(function(g){
     if(gsel&&g[0]!==gsel) return;
     var cs=g[1].filter(function(c){ return ckCalL().some(function(x){ return x.cat===c; }); }); if(!cs.length) return;
-    var chips=el("div","ckpick ckcalcat"); chips.appendChild(el("span","ckcalrowh",g[0]));
-    /* 12-16 '전체' 칸: 줄 이름 옆 고정 자리. 다 켜짐=체크, 일부=반쯤, 다 꺼짐=빈칸. 누르면 다 켜짐이면 다 끄고, 아니면 다 켠다 */
-    var non=cs.filter(function(c){ return off.indexOf(c)<0; }).length, al=el("label","ckcgall"), cb=document.createElement("input"); cb.type="checkbox";
-    cb.checked=non===cs.length; cb.indeterminate=non>0&&non<cs.length; al.title="이 줄 분야를 한꺼번에 켜고 꺼요";
-    cb.onchange=function(){ var o=(CK.coff||[]).filter(function(c){ return cs.indexOf(c)<0; }); CK.coff=non===cs.length?o.concat(cs):o; ckSave(); redraw(); };
-    al.appendChild(cb); al.appendChild(document.createTextNode("전체")); chips.appendChild(al);
+    var chips=el("div","ckpick ckcalcat");
+    /* 12-16 줄 이름(행정·교무)이 곧 한꺼번에 켜고 끄는 단추. 다 켜짐=채움, 일부=테두리만, 다 꺼짐=흐림. 다 켜져 있으면 다 끄고, 아니면 다 켠다 */
+    var non=cs.filter(function(c){ return off.indexOf(c)<0; }).length, st=non===cs.length?"all":non?"some":"none";
+    var rb=el("button","ckcalrowh ckcgrow "+st,g[0]); rb.type="button"; rb.setAttribute("aria-pressed",st==="all"?"true":st==="some"?"mixed":"false");
+    rb.title=st==="all"?"누르면 "+g[0]+" 분야를 모두 숨겨요":"누르면 "+g[0]+" 분야를 모두 보여요";
+    rb.onclick=function(){ var o=(CK.coff||[]).filter(function(c){ return cs.indexOf(c)<0; }); CK.coff=st==="all"?o.concat(cs):o; ckSave(); redraw(); };
+    chips.appendChild(rb);
     cs.forEach(function(c){
       var n=ckCalL().filter(function(x){ return x.cat===c; }).length;
       var on=off.indexOf(c)<0, b=el("button","pill ckcg c"+CKCATS.indexOf(c)+(on?"":" offc"),c); b.appendChild(el("span","n",String(n))); b.type="button"; b.setAttribute("aria-pressed",on?"true":"false");
@@ -3651,7 +3652,7 @@ function refPop(title,pr,link,draw){
 <script>/* 처음 여는 사람에게 버튼을 하나씩 밝혀 보여 주는 튜토리얼. 보이지 않는 단추는 건너뛴다 */
 function ckMonTour(){   /* 월간 달력 안내 — 처음 열 때 1회, '사용법'으로 다시 */
   ckTour([
-    [".ckcalcat","분야 켜고 끄기","분야를 누르면 그 분야 일정을 달력에서 숨기거나 다시 보여요. 줄 앞 '전체'로 한꺼번에 끈 뒤 보고 싶은 분야만 켜도 돼요."],
+    [".ckcalcat","분야 켜고 끄기","분야를 누르면 그 분야 일정을 달력에서 숨기거나 다시 보여요. 줄 앞 '행정'·'교무' 단추로 그 줄을 한꺼번에 끄고 켤 수 있어요."],
     [".ckmonopt","연간 일정 통째로 끄기","체크를 풀면 연간 업무달력 일정을 모두 숨기고 내 업무 일정만 봐요."],
     [".ckmgrid","끌어서 날짜에 넣기","일정을 눌러 끈 채로 원하는 날짜 칸에 놓으면 그날로 정해져요. 앞뒤 기한이 있는 단계도 따라 옮겨지고, 달력 밖에 놓으면 빠져요."],
     ["details.ckmcal:not(.ckmnx)>summary","날짜 미정 연간 일정","달만 정해진 연간 일정이에요. 제목을 누르면 접고 펼치고, 일정을 끌어 날짜 칸에 놓을 수 있어요."],

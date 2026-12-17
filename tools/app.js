@@ -6857,9 +6857,7 @@ function chaCalc(people,k,funds,method){
   return {need:need,pay:pay,unpaid:rem,col:col,pools:pools,tot:tot,left:carry,N:need.reduce(function(s,x){ return s+x; },0)};
 }
 window.TKYJ={f10:f10,num:num,readTable:readTable,lawCalc:lawCalc,chaCalc:chaCalc};
-var RCSS=".yj .yjtabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}.yj .yjtabs button{font:inherit;font-weight:600;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer}"+
-".yj .yjtabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800}"+
-".yj .yjr label.c{display:inline-flex;gap:5px;align-items:center;margin-right:14px;cursor:pointer}.yj .yjr input[type=text].m{width:110px;text-align:right}"+
+var RCSS=".yj .yjr label.c{display:inline-flex;gap:5px;align-items:center;margin-right:14px;cursor:pointer}.yj .yjr input[type=text].m{width:110px;text-align:right}"+
 ".yj .yjr .grid{display:grid;grid-template-columns:minmax(0,auto) repeat(4,minmax(0,130px));gap:6px 8px;align-items:center;margin:6px 0}.yj .yjr .grid input,.yj .yjr .grid input[type=text].m{width:100%;min-width:0;box-sizing:border-box;text-align:right}"+
 "@media (max-width:560px){.yj .yjr .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.yj .yjr .grid>span{grid-column:1/-1;font-weight:600}.yj .yjr .grid>span:first-child{display:none}}"+
 ".yj .yjr .sum{background:var(--surface-3);border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.7}.yj .yjr .sum b{font-weight:800}"+
@@ -6975,15 +6973,95 @@ function buildRefund(w){
     saveFile(new Blob([o],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"연말정산_환급배분_"+(L.mode==="law"?"법대로_":"차수_")+today()+".xlsx").then(function(){ msg("엑셀로 저장했어요.","ok"); }); }
   draw();
 }
-function buildTabs(root){
-  if(!document.getElementById("yj-rcss")){ var s=document.createElement("style"); s.id="yj-rcss"; s.textContent=RCSS; document.head.appendChild(s); }
-  var tab=lsGet("yj.tab","chk"); root.innerHTML="";
-  var w=el("div","yj"), bar=el("div","yjtabs"), body=el("div"); w.appendChild(bar); w.appendChild(body); root.appendChild(w);
-  [["chk","자료 취합 점검"],["ref","환급·분납 배분"]].forEach(function(t){ var b=el("button",null,t[1]); b.type="button"; b.setAttribute("aria-pressed",tab===t[0]?"true":"false");
-    b.onclick=function(){ lsSet("yj.tab",t[0]); buildTabs(root); }; bar.appendChild(b); });
-  if(tab==="ref") buildRefund(body); else build(body);
+/* ---------- 업무 흐름대로 따라가기 (12-17) ----------
+   경남 업무흐름도 보수관리(급여) 4-4 연말정산 순서를 7단계로 묶고, 단계 안에 도구를 둔다:
+   2단계 = 간소화 PDF 취합 점검(build), 6단계 = 환급·분납 배분(buildRefund). 기존 두 탭 화면은 03_급여·회계도구/연말정산도구_백업_20261217 에 백업 */
+var FCSS=".yjf .yjf-now{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--accent-soft)}.yjf .yjf-now b{font-weight:800}"+
+".yjf .yjf-hero{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.yjf .yjf-hero input{width:90px}"+
+".yjf .yjf-say{margin:8px 0;line-height:1.65;color:var(--ink-2)}.yjf .yjf-neis{font-size:12.5px;color:var(--muted);margin:2px 0 0 26px}"+
+".yjf .yjf-sub{margin:14px 0 6px;font-weight:800}.yjf .yjf-tk{margin:0;padding:0;list-style:none;display:grid;gap:6px}"+
+".yjf .yjf-tk label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.5;cursor:pointer}.yjf .yjf-tk input{margin-top:3px;flex:none;width:auto}"+
+".yjf .yjf-tk li.on>label>span{color:var(--muted);text-decoration:line-through}.yjf .yjf-tk i{font-style:normal;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;flex:none;background:var(--surface-3);color:var(--ink-2)}"+
+".yjf .yjf-tk i.h{background:var(--accent-soft);color:var(--accent)}.yjf .yjf-tk i.o{background:#fff1c2;color:#7a5200}"+
+".yjf .yjf-law{font-size:12.5px;color:var(--muted);margin:10px 0 0}.yjf .yjf-tool{margin:14px 0 0;padding:12px;border:1px solid var(--line);border-radius:12px}"+
+"@media (max-width:560px){.yjf .cv-ix .t{white-space:normal;overflow:visible;text-overflow:clip;font-size:10.5px;line-height:1.25;word-break:keep-all;text-align:center}}"+
+".yjf .yjf-tool>.yj>.note:first-child{margin-top:0}.yjf .yjf-tool .yjsec:first-of-type>.row:first-of-type{display:none}";
+function fstages(Y){ var N=Y+1, feb=N+". 2. "+new Date(N,2,0).getDate()+".";
+  return [
+  {id:"edu",s:"안내",t:"교육·안내",w:Y+". 12월 중순 ~ "+N+". 1월 초",
+   say:"관할 세무서가 12월 중순에 여는 담당자 교육을 듣고, 교직원에게 안내자료와 제출 서식을 나눠 줘요. 제출 마감은 2월 급여 전에 끝나도록 잡아요.",
+   tk:[["h","관할 세무서 연말정산 담당자 교육 듣기"],["h","교직원 교육, 안내자료·소득·세액공제신고서 서식 배부"],["h","제출 마감일 정해 알리기(아래 안내 문구)"]],tool:"notice"},
+  {id:"col",s:"취합",t:"자료 취합",w:N+". 1. 15. ~ 제출 마감",
+   say:"교직원은 NEIS에서 근로소득을 확인하고 공제자료를 등록한 뒤, 간소화 PDF와 소득·세액공제신고서를 내요. 담당자는 낸 자료를 확인하고 빠진 사람·서류를 다시 받아요.",
+   tk:[["b","NEIS 공제자료 등록·간소화 PDF·신고서 제출","나의메뉴 → 연말정산 → 정산공제자료등록"],["h","제출된 소득공제신고서와 NEIS에 입력된 자료 확인","국공립급여 → 연말정산"],["h","빠진 사람·서류 다시 받기(아래 취합 점검)"]],tool:"check"},
+  {id:"neis",s:"기초자료",t:"대상자·기초자료",w:"취합이 끝나면",
+   say:"NEIS에서 연말정산 대상자를 고르고 기초자료를 만든 뒤, 올해 다른 곳에서 일한 사람의 종전 근무지 소득을 넣어요. 대상자는 전년도 12월 급여기본사항 기준으로 재직·휴직 중인 직원이에요.",
+   tk:[["h","대상자 선정 — 이미 선정한 뒤 다시 하면 계산 실적이 모두 지워져요","연말정산 → 대상자관리"],["h","기초자료 생성(전 근무지·현 근무지 체크)","연말정산 → 대상자관리 → 연말정산기초자료생성"],["h","종전(현)근무지 자료: 일괄 반영 내역 확인, 빠진 것 고치기","연말정산 → 자료관리 → 종전(현)근무지자료등록"],["h","중도 입사자는 종전 근무지 원천징수영수증 받아 합산(소득세법 시행령 제197조)"]]},
+  {id:"calc",s:"세금 계산",t:"공제자료·세금 계산",w:"2월 급여 계산 전",
+   say:"교직원이 넣은 정산공제자료를 확인하고 고친 뒤, 모든 자료를 확인하고 세금을 계산해요. 공제신고서를 안 낸 사람은 본인 기본공제와 표준세액공제만 적용해요(소득세법 제137조③).",
+   tk:[["h","정산공제자료 확인·수정(의료비·기부금·연금저축은 명세서도)","연말정산 → 자료관리 → 정산공제자료등록"],["h","기타 소득자료 등록"],["h","신고서·종전 근무지·정산공제·기타소득 자료 모두 확인 뒤 세금 계산","연말정산 → 연말정산처리"]]},
+  {id:"err",s:"오류검증",t:"오류검증",w:"신고파일 만들기 전",
+   say:"세무서 신고파일을 만들기 전에 사전 오류검증을 돌려 자주 틀리는 곳을 확인해요.",
+   tk:[["h","기부금: 주민등록번호·사업자번호 형식('-' 입력), 명세서와 신고서 금액, 급여에서 뗀 기부금 누락"],["h","의료비: 주민등록번호 형식"],["h","신용카드 등: 형제자매 사용분을 넣지 않았는지(공제 대상 아님)"],["h","연금저축·주택마련저축: 명세서와 신고서 금액, 세대원 주택 공제"],["h","근로소득명세서: 주민등록번호, 관계코드(자녀를 부모로 체크 등)"],["h","중도정산자: 결정세액에 '-' 입력, 세대주·세대원 구분"]],neis:"연말정산 → 세무서신고파일작성 → 사전 오류검증"},
+  {id:"pay",s:"2월 급여",t:"2월 급여 반영",w:N+". 2월 급여 ~ "+feb,
+   say:"원천징수영수증을 뽑고, 돌려줄 세금(환급)과 더 걷을 세금(추징)을 2월 급여에 넣어요. 환급은 2월에 다 돌려주고, 그달 원천세로 다 못 메우면 다음 달 원천세에서 이어서 빼거나 세무서에 환급신청을 해요. 추가 납부가 10만원을 넘으면 2~4월로 나눠 걷을 수 있어요.",
+   tk:[["h","원천징수영수증 출력","연말정산 → 연말정산처리 → 원천징수영수증"],["h","환급·추징 소득세·지방소득세를 2월 급여에 반영"],["b","추가 납부 10만원 넘는 사람 분납 여부 받기(2~4월)"],["h","교직원에게 원천징수영수증 발급("+feb+"까지, 소득세법 제143조①)"]],tool:"refund"},
+  {id:"file",s:"신고·보관",t:"신고·제출·보관",w:feb+" ~ "+N+". 3. 10.",
+   say:"NEIS 자료를 암호화해 홈택스에 내고, 2월분 원천징수이행상황신고에 연말정산 환급·추징을 반영해요. 서류는 5년 보관해요.",
+   tk:[["h","홈택스 제출: 암호화 프로그램 → NEIS 자료 내려받아 암호화 → 홈택스 연말정산 탭에 붙여넣기 → 오류검정 → 보내기(경남 흐름도 "+feb+"까지, 법정 지급명세서 기한 3. 10., 소득세법 제164조①)"],["o","오류검정 결과·접수 확인"],["h","2월분 원천징수이행상황신고·납부("+N+". 3. 10.): 연말정산 환급 조정, 남은 환급은 이월 또는 환급신청(시행규칙 제93조)"],["h","보관 5년: 소득공제신고서와 증빙, 원천징수영수증(학교 보관용), 지급조서, 원천징수이행상황신고서"]]}
+  ]; }
+function buildFlow(root){
+  if(!document.getElementById("cv-css")&&window.TKCV&&TKCV.CSS){ var s0=document.createElement("style"); s0.id="cv-css"; s0.textContent=TKCV.CSS; document.head.appendChild(s0); }
+  [["yj-rcss",RCSS],["yj-fcss",FCSS]].forEach(function(c){ if(!document.getElementById(c[0])){ var s=document.createElement("style"); s.id=c[0]; s.textContent=c[1]; document.head.appendChild(s); } });
+  var F=lsGet("yj.f",null)||{}; F.done=F.done||{}; F.tk=F.tk||{};
+  function put(){ lsSet("yj.f",F); }
+  function Y(){ var p=lsGet("yj.p",null)||{}, d=new Date(); return +p.year||(d.getMonth()>=8?d.getFullYear():d.getFullYear()-1); }
+  function setY(v){ var p=lsGet("yj.p",null)||{}; p.year=v; lsSet("yj.p",p); }
+  function btn(t,c,f){ var b=el("button",c,t); b.type="button"; if(f) b.onclick=f; return b; }
+  function top(){ try{ root.scrollIntoView({block:"start"}); }catch(e){} }
+  function draw(){ root.innerHTML=""; var S=fstages(Y()), w=el("div","yj yjf"); root.appendChild(w);
+    var hero=el("div","yjf-hero"); w.appendChild(hero); hero.appendChild(el("span",null,"귀속연도")); var yi=el("input"); yi.type="number"; yi.value=Y(); hero.appendChild(yi);
+    hero.appendChild(el("span","note","년 ("+(Y()+1)+"년 1~2월에 하는 연말정산)")); yi.onchange=function(){ if(+yi.value) setY(+yi.value); draw(); };
+    var cur=S.length; for(var i=0;i<S.length;i++){ if(!F.done[S[i].id]){ cur=i; break; } }
+    var sel=-1; S.forEach(function(s,i){ if(s.id===F.open) sel=i; }); if(sel<0) sel=Math.min(cur,S.length-1);
+    var now=el("div","yjf-now"); w.appendChild(now);
+    if(cur>=S.length) now.appendChild(el("b",null,Y()+"년 귀속 연말정산을 모두 마쳤어요."));
+    else { now.appendChild(el("b",null,"지금: "+S[cur].t)); now.appendChild(el("span",null,S[cur].w)); }
+    var nv=el("nav","cv-idx"); nv.style.setProperty("--n",S.length); w.appendChild(nv);
+    S.forEach(function(s,i){ var st=F.done[s.id]?"done":i===cur?"cur":"todo", b=btn("","cv-ix "+st+(i===sel?" sel":""),function(){ F.open=s.id; put(); draw(); });
+      if(i===sel) b.setAttribute("aria-current","step"); b.appendChild(el("span","n",st==="done"?"✓":String(i+1))); b.appendChild(el("span","t",s.s)); b.title=s.t; nv.appendChild(b); });
+    var s=S[sel], pn=el("section","cv-pane"); w.appendChild(pn);
+    var hd=el("div","cv-ph"); hd.appendChild(el("h4",null,s.t)); hd.appendChild(el("span",null,s.w+(F.done[s.id]?" · "+F.done[s.id]+" 마침":""))); pn.appendChild(hd);
+    pn.appendChild(el("p","yjf-say",s.say));
+    pn.appendChild(el("div","yjf-sub","할 일"));
+    var u=el("ul","yjf-tk"); pn.appendChild(u); var WHO={h:"행정실",b:"교직원",o:"세무서"};
+    s.tk.forEach(function(x,j){ var key=s.id+j, li=el("li",F.tk[key]?"on":""), lb=el("label"), cb=el("input"); cb.type="checkbox"; cb.checked=!!F.tk[key];
+      cb.onchange=function(){ F.tk[key]=cb.checked; li.className=cb.checked?"on":""; put(); }; lb.appendChild(cb); lb.appendChild(el("i",x[0],WHO[x[0]])); lb.appendChild(el("span",null,x[1])); li.appendChild(lb);
+      if(x[2]) li.appendChild(el("div","yjf-neis","NEIS: "+x[2])); u.appendChild(li); });
+    if(s.neis) pn.appendChild(el("div","yjf-neis","NEIS: "+s.neis));
+    if(s.tool){ var tw=el("div","yjf-tool"); pn.appendChild(tw);
+      if(s.tool==="check"){ tw.appendChild(el("div","yjf-sub","간소화 PDF 취합 점검")); var b1=el("div"); tw.appendChild(b1); build(b1); }
+      if(s.tool==="refund"){ tw.appendChild(el("div","yjf-sub","환급·분납 계산")); var b2=el("div","yj"); tw.appendChild(b2); buildRefund(b2); }
+      if(s.tool==="notice") notice(tw); }
+    pn.appendChild(el("p","yjf-law","순서: 경남 업무흐름도 보수관리(급여) 4-4 연말정산. 환급·분납: 소득세법 제137조, 시행규칙 제93조."));
+    var nb=el("div","cv-next"); pn.appendChild(nb);
+    if(F.done[s.id]) nb.appendChild(btn("이 단계 다시 열기","btn ghost",function(){ delete F.done[s.id]; put(); draw(); }));
+    else nb.appendChild(btn(sel<S.length-1?"이 단계 마쳤어요 · "+S[sel+1].t+"(으)로":"모두 마쳤어요","btn",function(){ F.done[s.id]=today(); F.open=sel<S.length-1?S[sel+1].id:s.id; put(); draw(); top(); }));
+    var pr=el("div","cv-pn"); pn.appendChild(pr);
+    pr.appendChild(sel>0?btn("← "+S[sel-1].t,"cv-back",function(){ F.open=S[sel-1].id; put(); draw(); top(); }):el("span"));
+    if(sel<S.length-1) pr.appendChild(btn(S[sel+1].t+" →","cv-back",function(){ F.open=S[sel+1].id; put(); draw(); top(); }));
+  }
+  function notice(tw){ tw.appendChild(el("div","yjf-sub","교직원 안내 문구"));
+    var r=el("div","row"); tw.appendChild(r); r.appendChild(el("span",null,"제출 마감일")); var di=el("input"); di.type="date"; di.value=F.due||""; r.appendChild(di);
+    var pre=el("pre"); tw.appendChild(pre);
+    function txt(){ var y=Y(), n=y+1, d=F.due?F.due.replace(/^(\d+)-0?(\d+)-0?(\d+)$/,"$1. $2. $3."):"(마감일)";
+      return "["+y+"년 귀속 연말정산 안내]\n1. 홈택스 연말정산 간소화 자료는 "+n+". 1. 15.부터 내려받을 수 있어요.\n2. NEIS 나의메뉴 → 연말정산에서 근로소득을 확인하고 정산공제자료를 등록해 주세요. 의료비·기부금·연금저축은 명세서도 함께 넣어 주세요.\n3. 간소화 PDF(홈택스에서 내려받은 원본), 소득·세액공제신고서, 간소화에 안 나오는 증빙(월세·교복·안경 등)을 "+d+"까지 행정실로 내 주세요.\n4. 부양가족을 새로 넣거나 빼는 분은 가족관계증명서 등을 함께 내 주세요.\n5. 추가로 낼 세금이 10만원을 넘으면 2~4월 급여에서 나눠 낼 수 있어요. 원하시면 말씀해 주세요."; }
+    pre.textContent=txt(); di.onchange=function(){ F.due=di.value; put(); pre.textContent=txt(); };
+    var m=el("div","tkmsg"), cp=btn("문구 복사","btn ghost",function(){ (navigator.clipboard?navigator.clipboard.writeText(pre.textContent):Promise.reject()).then(function(){ m.textContent="복사했어요. 메신저·공문에 붙여 넣으세요."; m.className="tkmsg on ok"; },function(){ m.textContent="복사하지 못했어요. 글을 직접 골라 복사해 주세요."; m.className="tkmsg on warn"; }); });
+    var r2=el("div","row"); r2.appendChild(cp); tw.appendChild(r2); tw.appendChild(m); }
+  draw();
 }
-window.TKNATIVE=window.TKNATIVE||{}; window.TKNATIVE.yj=buildTabs;
+window.TKNATIVE=window.TKNATIVE||{}; window.TKNATIVE.yj=buildFlow;
 })();
 
 /* ======================================================================

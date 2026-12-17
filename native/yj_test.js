@@ -1,4 +1,4 @@
-// 연말정산 환급·분납 배분 점검(node native/yj_test.js)
+// 연말정산 따라가기 점검(node native/yj_test.js): 환급·분납 배분, 취합 점검 담당자 확인 항목
 const assert=require('assert'); global.window={TKNATIVE:{}}; global.document={}; global.localStorage={getItem(){return null},setItem(){}};
 require(process.argv[2]||'./yj.js'); const Y=window.TKYJ;
 // 표 읽기: 머리글, 부호, 쉼표·괄호·△, 합계 줄 빼기
@@ -35,4 +35,13 @@ assert.deepStrictEqual(c.pay.map(x=>x[0]),[40,30,30]);
 const many=Array.from({length:37},(_,i)=>({name:'p'+i,it:-(i*13577+999)})); ['small','equal'].forEach(m=>{ const z=Y.chaCalc(many,'it',[1234567,2345678,99999,5000000],m);
   z.pay.flat().forEach(v=>assert.strictEqual(v%10,0)); const paid=z.tot.reduce((a,b)=>a+b,0); assert.strictEqual(paid+z.left,[1234567,2345678,99999,5000000].reduce((a,b)=>a+Y.f10(b),0));
   z.unpaid.forEach((u,i)=>assert.strictEqual(u+z.pay[i].reduce((a,b)=>a+b,0),z.need[i])); });
-console.log('환급·분납 배분 점검 모두 통과');
+// 취합 점검: 담당자 확인 항목 — 간소화에 있는 공제와 부양가족에 따라 보임, 다 체크해야 '다 받음'
+const doc={kind:'hts',file:'a.pdf',years:[2026],gap:[],maxNo:5,self:'가',people:{'가':{hi:1,np:1,med:100,card:5},'나':{edu:3}}};
+let k=Y.check({name:'가',fam:['나']},{docs:[doc],ex:{}},2026);
+assert.deepStrictEqual(k.conf.map(c=>c[0]),['fam','dup','card','med','edu']); assert.strictEqual(k.st,'warn'); assert.ok(k.items.some(i=>i[0]==='chk'));
+assert.strictEqual(k.ask.length,0); // 담당자 확인은 교직원 요청 문구에 안 들어감
+k=Y.check({name:'가',fam:['나']},{docs:[doc],ex:{},cf:{fam:1,dup:1,card:1,med:1,edu:1}},2026); assert.strictEqual(k.st,'ok');
+k=Y.check({name:'가',fam:[]},{docs:[{...doc,people:{'가':{hi:1}}}],ex:{rent:{need:true,got:true}}},2026); assert.deepStrictEqual(k.conf.map(c=>c[0]),['rent']);
+k=Y.check({name:'가',fam:[]},{docs:[],ex:{}},2026); assert.strictEqual(k.st,'none'); assert.strictEqual(k.conf.length,0);
+assert.ok(Y.readDoc&&Y.lawCalc); // 두 묶음 함수가 다 남아 있음
+console.log('환급·분납 배분, 취합 점검 확인 항목 모두 통과');

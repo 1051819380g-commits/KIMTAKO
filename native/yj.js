@@ -78,12 +78,29 @@ function parseRoster(t){ var seen={}, out=[];
 var EXTRA=[["rent","월세(간소화에 없을 때)","임대차계약서 사본, 주민등록표 등본, 월세 이체 증빙"],
   ["uni","교복 구입비","교복 구입 영수증(교육비납입증명서)"],
   ["glass","안경·콘택트렌즈(간소화에 없을 때)","안경점 구입 영수증(시력교정용 확인)"],
-  ["aca","취학 전 아동 학원·체육시설비","교육비납입증명서 또는 영수증"],
+  ["aca","취학 전·초등 2학년 이하 예체능 학원·체육시설비","교육비납입증명서 또는 영수증(초등은 9세 미만 또는 2학년 이하 예능학원·체육시설만, 2026년부터)"],
   ["school","체험학습비·학교 납부 교육비(간소화에 없을 때)","교육비납입증명서"],
   ["dis","장애인 공제","장애인증명서(또는 장애인등록증 사본)"],
   ["don","기부금(간소화에 없을 때)","기부금 영수증(종교단체 등)"],
   ["fam","주민등록이 다른 부양가족","가족관계증명서"],
-  ["medx","의료비(간소화에 없을 때)","의료비 영수증"]];
+  ["medx","의료비(간소화에 없을 때)","의료비 영수증"],
+  ["post","산후조리원(간소화에 없을 때)","산후조리원 영수증(출산 1회 200만원 한도)"],
+  ["marry","혼인세액공제(2024~2026년 혼인신고)","혼인관계증명서 등 혼인신고일을 확인할 서류(생애 1회)"],
+  ["prev","올해 중도 입사(다른 곳 근로소득 있음)","종전 근무지 근로소득 원천징수영수증"],
+  ["house","주택자금·주택청약 공제","주민등록표 등본(12. 31. 세대주 확인), 주택자금상환증명서 또는 무주택확인서"]];
+/* 담당자 확인: 공제신고서·서류를 볼 때 자주 틀리는 곳(세종교육청 2025년 귀속 담당자 실무 교육 '자주 발견되는 오류사례' + 소득세법 제50조·제59조의4).
+   [키, 짧은 이름, 확인할 점, 간소화 항목(이 중 하나라도 있으면 보임) 또는 "fam"(부양가족이 있으면) 또는 추가 서류 키] */
+var CONF=[["fam","부양가족 요건","소득금액 100만원 이하(근로소득만 있으면 총급여 500만원 이하), 나이(부모 60세 이상, 자녀 20세 이하, 형제자매 20세 이하 또는 60세 이상, 장애인은 나이 무관) — 소득세법 제50조①","fam"],
+  ["dup","중복·변동 가족","다른 사람과 중복 공제(형제자매가 부모님을 같이 넣음, 맞벌이 배우자), 사망·해외이주·이혼한 가족이 아닌지","fam"],
+  ["house","주택자금·청약","12. 31. 현재 세대주인지(등본), 세대원 주택을 합쳐 2주택 이상이 아닌지",["hloan","mort","hsave"],"house"],
+  ["card","신용카드","형제자매가 쓴 금액, 소득 기준을 넘은 배우자가 쓴 금액을 뺐는지",["card","debit","cash"]],
+  ["pens","연금계좌","본인 명의 납입액인지(가족 명의는 공제 안 됨), 중도 해지하지 않았는지",["pens","irp"]],
+  ["med","의료비","실손보험금·본인부담 상한제 환급금을 뺐는지, 형제자매가 부모님 의료비를 나눠 넣지 않았는지",["med"],"medx"],
+  ["edu","교육비","가족 대학원비와 초·중·고 학원비를 뺐는지(초등 2학년 이하 예체능 학원은 2026년부터 공제 — 소득세법 제59조의4③)",["edu"],"aca"],
+  ["don","기부금","직접 낸 영수증은 적격 단체인지·일련번호가 있는지, 소득 요건에 안 맞는 가족의 기부금이 아닌지",["don"],"don"],
+  ["rent","월세","12. 31. 현재 세대주인지, 등본 주소와 임대차계약서 주소가 같은지, 월세 공제 금액만큼 현금영수증에서 뺐는지",["rent"],"rent"]];
+function confList(p,people,ex){ var any=function(ks){ return Object.keys(people).some(function(n){ return ks.some(function(k){ return people[n][k]!=null; }); }); };
+  return CONF.filter(function(c){ if(c[3]==="fam") return (p.fam||[]).length>0||Object.keys(people).length>1; return any(c[3])||(c[4]&&ex[c[4]]&&ex[c[4]].need); }); }
 var EXN={}; EXTRA.forEach(function(x){ EXN[x[0]]=x; });
 
 /* 한 사람 점검 → {st:"none"|"warn"|"ok", items:[[kind,글]], ask:[요청할 것]} */
@@ -107,8 +124,10 @@ function check(p,st,year){
   }
   var ex=st.ex||{};
   EXTRA.forEach(function(x){ var e=ex[x[0]]; if(e&&e.need&&!e.got){ items.push(["warn",x[1]+" 서류를 아직 못 받았어요"]); ask.push(x[1]+": "+x[2]); } });
-  var stt=!docs.length?"none":items.some(function(i){ return i[0]==="bad"||i[0]==="warn"; })?"warn":"ok";
-  return {st:stt,items:items,ask:ask,people:people};
+  var cf=st.cf||{}, conf=docs.length?confList(p,people,ex):[], left=conf.filter(function(c){ return !cf[c[0]]; });
+  if(left.length) items.push(["chk","담당자 확인 남음: "+left.map(function(c){ return c[1]; }).join(" · ")]);
+  var stt=!docs.length?"none":items.some(function(i){ return i[0]==="bad"||i[0]==="warn"||i[0]==="chk"; })?"warn":"ok";
+  return {st:stt,items:items,ask:ask,people:people,conf:conf};
 }
 function askText(name,ask){ if(!ask.length) return ""; return name+" 선생님, 연말정산 서류 중 아래 자료를 더 내 주세요.\n"+ask.map(function(a,i){ return (i+1)+". "+a; }).join("\n")+"\n고맙습니다."; }
 window.TKYJ={readPage:readPage,readDoc:readDoc,parseRoster:parseRoster,check:check,askText:askText};
@@ -137,7 +156,7 @@ var CSS=".yj .yjdrop{border:2px dashed var(--line);border-radius:12px;padding:18
 ".yj th{background:var(--surface-3)}.yj td.n{text-align:right;white-space:nowrap}.yj tr.p{cursor:pointer}.yj tr.p:hover td{background:var(--accent-soft)}"+
 ".yj .pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}"+
 ".yj .pill.none{background:#fde2e2;color:#a40000}.yj .pill.warn{background:#fff1c2;color:#7a5200}.yj .pill.ok{background:#dcf5e3;color:#11632d}"+
-".yj ul{margin:0;padding-left:18px}.yj li.bad{color:#a40000}.yj li.info{color:var(--ink-2)}"+
+".yj ul{margin:0;padding-left:18px}.yj li.chk{color:#7a5200}.yj .ex.cf label{display:block;line-height:1.5}.yj li.bad{color:#a40000}.yj li.info{color:var(--ink-2)}"+
 ".yj .yjsec{margin:14px 0}.yj .yjsec h4{margin:0 0 6px}.yj .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}"+
 ".yj .yjdet{background:var(--surface);padding:10px}.yj pre{white-space:pre-wrap;font:inherit;background:var(--surface-3);padding:8px;border-radius:8px;margin:6px 0}"+
 ".yj input[type=number]{width:90px}.yj .ex label{display:block;margin:2px 0}";
@@ -217,6 +236,11 @@ function build(root){
     if(ppl.length){ var cats=ORD.filter(function(k){ return ppl.some(function(n){ return k in r.c.people[n]; }); });
       dd.appendChild(el("b",null,"간소화에서 읽은 항목별 합계(원)")); var t=el("table"), h=el("tr"); h.appendChild(el("th",null,"사람")); cats.forEach(function(k){ h.appendChild(el("th",null,CATN[k])); }); t.appendChild(h);
       ppl.forEach(function(n){ var tr=el("tr"); tr.appendChild(el("td",null,n+(n===r.p.name?" (본인)":""))); cats.forEach(function(k){ var v=r.c.people[n][k]; tr.appendChild(el("td","n",v==null?"":comma(v))); }); t.appendChild(tr); }); dd.appendChild(t); }
+    if(r.c.conf&&r.c.conf.length){ st.cf=st.cf||{}; dd.appendChild(el("b",null,"담당자 확인 — 공제신고서와 서류를 보며 하나씩 체크하세요"));
+      var cu=el("div","ex cf"); dd.appendChild(cu);
+      r.c.conf.forEach(function(c){ var row=el("div","row"), cb=el("input"), lb=el("label"); cb.type="checkbox"; cb.checked=!!st.cf[c[0]];
+        cb.onchange=function(){ st.cf[c[0]]=cb.checked; save(); draw(); }; lb.appendChild(cb); lb.appendChild(el("b",null," "+c[1]+": ")); lb.appendChild(document.createTextNode(c[2])); row.appendChild(lb); cu.appendChild(row); });
+      dd.appendChild(el("p","note","간소화 PDF에 그 항목이 있거나 아래에서 추가 서류를 체크한 공제만 보여요. 오류 사례는 세종교육청 2025년 귀속 담당자 실무 교육 자료에서 가져왔어요.")); }
     dd.appendChild(el("p",null,"공제신고서에 적었는데 간소화에 안 나오는 공제를 체크하고, 서류를 받으면 '받음'을 체크하세요."));
     var ex=el("div","ex"); dd.appendChild(ex); st.ex=st.ex||{};
     EXTRA.forEach(function(x){ var e=st.ex[x[0]]||{}, row=el("div","row"); var c1=el("input"); c1.type="checkbox"; c1.checked=!!e.need; var l1=el("label"); l1.appendChild(c1); l1.appendChild(document.createTextNode(" "+x[1]+" — "+x[2]));
@@ -301,7 +325,7 @@ function chaCalc(people,k,funds,method){
     carry=pool; }
   return {need:need,pay:pay,unpaid:rem,col:col,pools:pools,tot:tot,left:carry,N:need.reduce(function(s,x){ return s+x; },0)};
 }
-window.TKYJ={f10:f10,num:num,readTable:readTable,lawCalc:lawCalc,chaCalc:chaCalc};
+window.TKYJ=Object.assign(window.TKYJ||{},{f10:f10,num:num,readTable:readTable,lawCalc:lawCalc,chaCalc:chaCalc,confList:confList});
 var RCSS=".yj .yjr label.c{display:inline-flex;gap:5px;align-items:center;margin-right:14px;cursor:pointer}.yj .yjr input[type=text].m{width:110px;text-align:right}"+
 ".yj .yjr .grid{display:grid;grid-template-columns:minmax(0,auto) repeat(4,minmax(0,130px));gap:6px 8px;align-items:center;margin:6px 0}.yj .yjr .grid input,.yj .yjr .grid input[type=text].m{width:100%;min-width:0;box-sizing:border-box;text-align:right}"+
 "@media (max-width:560px){.yj .yjr .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.yj .yjr .grid>span{grid-column:1/-1;font-weight:600}.yj .yjr .grid>span:first-child{display:none}}"+
@@ -438,7 +462,7 @@ function fstages(Y){ var N=Y+1, feb=N+". 2. "+new Date(N,2,0).getDate()+".";
    tk:[["h","관할 세무서 연말정산 담당자 교육 듣기"],["h","교직원 교육, 안내자료·소득·세액공제신고서 서식 배부"],["h","제출 마감일 정해 알리기(아래 안내 문구)"]],tool:"notice"},
   {id:"col",s:"취합",t:"자료 취합",w:N+". 1. 15. ~ 제출 마감",
    say:"교직원은 NEIS에서 근로소득을 확인하고 공제자료를 등록한 뒤, 간소화 PDF와 소득·세액공제신고서를 내요. 담당자는 낸 자료를 확인하고 빠진 사람·서류를 다시 받아요.",
-   tk:[["b","NEIS 공제자료 등록·간소화 PDF·신고서 제출","나의메뉴 → 연말정산 → 정산공제자료등록"],["h","제출된 소득공제신고서와 NEIS에 입력된 자료 확인","국공립급여 → 연말정산"],["h","빠진 사람·서류 다시 받기(아래 취합 점검)"]],tool:"check"},
+   tk:[["b","NEIS 공제자료 등록·간소화 PDF·신고서 제출","나의메뉴 → 연말정산 → 정산공제자료등록"],["h","제출된 소득공제신고서와 NEIS에 입력된 자료 확인","국공립급여 → 연말정산"],["h","빠진 사람·서류 다시 받기(아래 취합 점검)"],["h","사람마다 이름을 눌러 '담당자 확인' 체크 — 부양가족 요건·중복, 주택자금·카드·연금·의료비·교육비·기부금·월세에서 자주 틀리는 곳"]],tool:"check"},
   {id:"neis",s:"기초자료",t:"대상자·기초자료",w:"취합이 끝나면",
    say:"NEIS에서 연말정산 대상자를 고르고 기초자료를 만든 뒤, 올해 다른 곳에서 일한 사람의 종전 근무지 소득을 넣어요. 대상자는 전년도 12월 급여기본사항 기준으로 재직·휴직 중인 직원이에요.",
    tk:[["h","대상자 선정 — 이미 선정한 뒤 다시 하면 계산 실적이 모두 지워져요","연말정산 → 대상자관리"],["h","기초자료 생성(전 근무지·현 근무지 체크)","연말정산 → 대상자관리 → 연말정산기초자료생성"],["h","종전(현)근무지 자료: 일괄 반영 내역 확인, 빠진 것 고치기","연말정산 → 자료관리 → 종전(현)근무지자료등록"],["h","중도 입사자는 종전 근무지 원천징수영수증 받아 합산(소득세법 시행령 제197조)"]]},

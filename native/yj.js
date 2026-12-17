@@ -239,5 +239,194 @@ function build(root){
     saveFile(new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"연말정산_취합점검_"+P.year+"귀속_"+today()+".xlsx").then(function(){ msg("엑셀로 저장했어요.","ok"); }); }
   draw();
 }
-window.TKNATIVE=window.TKNATIVE||{}; window.TKNATIVE.yj=build;
+/* ---------- 환급·분납 배분 (12-17) ----------
+   ① 법대로: 직원 환급은 2월에 전액, 추가 납부 10만원 초과는 2~4월 분납(소득세법 제137조②④).
+      학교는 2월 원천세 + 2월 징수 − 환급 합계가 음수면 다음 달 원천세에서 이월 조정하거나 환급신청(시행규칙 제93조①).
+   ② 차수 배분(TaxMate 실무 방식): 1~4차 재원(1차엔 추가 징수액을 더함)을 우선 → 소액 먼저(다 못 주는 사람엔 남은 만큼) 또는 똑같이 나눔, 남으면 다음 차수로.
+   금액은 모두 10원 미만 버림. 차액 부호: 음수 = 환급, 양수 = 추가 납부 */
+function f10(n){ n=Math.floor(Math.abs(+n||0)/10)*10; return n; }
+function num(v){ if(typeof v==="number") return isFinite(v)?v:0; var s=String(v==null?"":v).replace(/[,\s원]/g,"").replace(/[−–]/g,"-"), neg=false;
+  if(/^\(.*\)$/.test(s)){ neg=true; s=s.slice(1,-1); } if(/^[△▲]/.test(s)){ neg=true; s=s.slice(1); }
+  var n=Number(s); if(!isFinite(n)) return 0; return neg?-n:n; }
+/* 붙여 넣은 표(2차원 배열) → 사람 목록. 머리글 낱말로 열을 찾고, 없으면 이름·소득세·지방세·우선 순서 */
+function readTable(rows){
+  rows=(rows||[]).filter(function(r){ return r&&r.some(function(c){ return String(c==null?"":c).trim()!==""; }); });
+  if(!rows.length) return {people:[],map:null,head:false,noLt:false};
+  var h=rows[0].map(function(c){ return String(c==null?"":c).replace(/\s/g,""); }), m={name:-1,it:-1,lt:-1,pri:-1};
+  h.forEach(function(x,i){ if(m.lt<0&&/지방/.test(x)) m.lt=i; else if(m.it<0&&/소득세|국세/.test(x)) m.it=i; else if(m.pri<0&&/우선/.test(x)) m.pri=i; else if(m.name<0&&/성명|이름/.test(x)) m.name=i; });
+  if(m.name<0) h.forEach(function(x,i){ if(m.name<0&&i!==m.it&&i!==m.lt&&i!==m.pri&&/번호|사번|직원/.test(x)) m.name=i; });
+  var head=m.it>=0||m.lt>=0;
+  if(!head) m={name:0,it:1,lt:rows[0].length>2?2:-1,pri:rows[0].length>3?3:-1};
+  else if(m.name<0) m.name=[0,1,2,3].filter(function(i){ return i!==m.it&&i!==m.lt&&i!==m.pri; })[0];
+  var out=[];
+  (head?rows.slice(1):rows).forEach(function(r,i){
+    var nm=String(r[m.name]==null?"":r[m.name]).trim(); if(r.some(function(c){ return /^(합계|총계|계|소계)$/.test(String(c==null?"":c).replace(/\s/g,"")); })) return;
+    var it=m.it>=0?num(r[m.it]):0, lt=m.lt>=0?num(r[m.lt]):Math.trunc(it/10);
+    if(!nm&&!it&&!lt) return;
+    out.push({name:nm||("줄 "+(i+1)),it:it,lt:lt,pri:m.pri>=0&&/^(1|y|yes|o|○|◯|●|예|우선|true|v|✓|✔)$/i.test(String(r[m.pri]==null?"":r[m.pri]).trim())});
+  });
+  return {people:out,map:m,head:head,noLt:m.lt<0};
+}
+/* ① 법대로. o={w:{it:[2월,3월,…],lt:[…]}, split:{이름:1}, how:"carry"|"apply"} */
+function lawCalc(people,o){ o=o||{}; var split=o.split||{}, res={per:[],tax:{}};
+  people.forEach(function(p){ var sp=split[p.name]&&f10(p.it)>100000&&p.it>0, q={name:p.name,split:!!sp};
+    ["it","lt"].forEach(function(k){ var v=p[k]; if(v<0){ q[k]=[-f10(v),0,0]; return; } var c=f10(v);
+      if(!sp){ q[k]=[c,0,0]; return; } var b=f10(c/3); q[k]=[c-2*b,b,b]; });
+    res.per.push(q); });
+  ["it","lt"].forEach(function(k){ var W=(o.w&&o.w[k])||[], w0=f10(W[0]), R=0,nR=0,C=0,nC=0,col=[0,0,0],nS=0;
+    res.per.forEach(function(q){ var a=q[k]; if(a[0]<0){ R-=a[0]; nR++; return; } var s=a[0]+a[1]+a[2]; if(s>0){ C+=s; nC++; if(q.split) nS++; } col[0]+=a[0]; col[1]+=a[1]; col[2]+=a[2]; });
+    var feb={w:w0,col:col[0],ref:R,pay:w0+col[0]-R}, rem=Math.max(0,-feb.pay), rows=[];
+    if(o.how!=="apply") for(var i=1;i<=10&&rem>0;i++){ var wi=W[i]==null||W[i]===""?w0:f10(W[i]), av=wi+(col[i]||0), d=Math.min(rem,av); rem-=d; rows.push({mon:2+i,w:wi,col:col[i]||0,ded:d,pay:av-d,rem:rem}); }
+    res.tax[k]={R:R,nR:nR,C:C,nC:nC,nS:nS,feb:feb,rows:rows,left:o.how==="apply"?0:rem,apply:o.how==="apply"?Math.max(0,-feb.pay):0};
+  });
+  return res;
+}
+/* ② 차수 배분(한 세목). funds=[1차,2차,3차,4차], method="small"|"equal" */
+function chaCalc(people,k,funds,method){
+  var need=people.map(function(p){ return p[k]<0?f10(p[k]):0; }), rem=need.slice(), pay=people.map(function(){ return [0,0,0,0]; });
+  var col=people.reduce(function(s,p){ return s+(p[k]>0?f10(p[k]):0); },0), carry=0, pools=[], tot=[0,0,0,0];
+  function give(i,t,g){ pay[i][t]+=g; rem[i]-=g; tot[t]+=g; return g; }
+  for(var t=0;t<4;t++){ var pool=carry+f10((funds||[])[t])+(t===0?col:0); pools.push(pool);
+    people.forEach(function(p,i){ if(p.pri&&rem[i]>0&&pool>0) pool-=give(i,t,Math.min(rem[i],f10(pool))); });
+    var act=people.map(function(p,i){ return i; }).filter(function(i){ return rem[i]>0; });
+    if(method==="equal"){
+      while(pool>=10){ act=act.filter(function(i){ return rem[i]>0; }); if(!act.length) break;
+        var sh=f10(pool/act.length);
+        if(!sh){ act.forEach(function(i){ if(pool>=10&&rem[i]>0) pool-=give(i,t,10); }); break; }
+        act.forEach(function(i){ pool-=give(i,t,Math.min(sh,rem[i])); }); }
+    } else {
+      act.sort(function(a,b){ return rem[a]-rem[b]||a-b; });
+      for(var j=0;j<act.length&&pool>=10;j++){ var i=act[j]; pool-=give(i,t,Math.min(rem[i],f10(pool))); }   /* 다 못 주는 사람에게는 남은 만큼 먼저 — 재원을 놀리지 않음 */
+    }
+    carry=pool; }
+  return {need:need,pay:pay,unpaid:rem,col:col,pools:pools,tot:tot,left:carry,N:need.reduce(function(s,x){ return s+x; },0)};
+}
+window.TKYJ={f10:f10,num:num,readTable:readTable,lawCalc:lawCalc,chaCalc:chaCalc};
+var RCSS=".yj .yjtabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}.yj .yjtabs button{font:inherit;font-weight:600;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer}"+
+".yj .yjtabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:800}"+
+".yj .yjr label.c{display:inline-flex;gap:5px;align-items:center;margin-right:14px;cursor:pointer}.yj .yjr input[type=text].m{width:110px;text-align:right}"+
+".yj .yjr .grid{display:grid;grid-template-columns:minmax(0,auto) repeat(4,minmax(0,130px));gap:6px 8px;align-items:center;margin:6px 0}.yj .yjr .grid input,.yj .yjr .grid input[type=text].m{width:100%;min-width:0;box-sizing:border-box;text-align:right}"+
+"@media (max-width:560px){.yj .yjr .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.yj .yjr .grid>span{grid-column:1/-1;font-weight:600}.yj .yjr .grid>span:first-child{display:none}}"+
+".yj .yjr .sum{background:var(--surface-3);border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.7}.yj .yjr .sum b{font-weight:800}"+
+".yj .yjr .wrap{overflow-x:auto}.yj .yjr td.neg{color:#0b57d0}.yj .yjr td.pos{color:#a40000}.yj .yjr tr.tot td{font-weight:800;background:var(--surface-3)}";
+function won(n){ return comma(n)+"원"; }
+function sgn(n){ return n?(n<0?"−"+comma(-n):comma(n)):"-"; }
+function buildRefund(w){
+  var S=lsGet("yj.r",null)||{}; S.mode=S.mode||"law"; S.how=S.how||"carry"; S.method=S.method||"small"; S.rows=S.rows||[]; S.split=S.split||{}; S.w=S.w||{it:[],lt:[]}; S.funds=S.funds||{it:[],lt:[]};
+  function save(){ lsSet("yj.r",S); }
+  var x=el("div","yjr"); w.appendChild(x);
+  x.appendChild(el("p","note","나이스 연말정산 결과의 사람별 차감징수세액(소득세·지방소득세)을 넣으면, 2월 환급을 원천세로 얼마나 메우고 남은 돈을 어떻게 처리할지, 추가 납부를 어떻게 나눠 걷을지 셈해요. 넣은 표는 이 브라우저에만 남아요."));
+  /* ① 표 넣기 */
+  var s1=el("div","yjsec"); x.appendChild(s1); s1.appendChild(el("h4",null,"① 사람별 차액 넣기"));
+  s1.appendChild(el("p","note","엑셀에서 머리글 줄까지 복사해 붙이거나 엑셀 파일을 고르세요. 열: 이름 · 소득세 · 지방소득세 · 우선(차수 배분에서 먼저 줄 사람에 ○). 음수(−)는 돌려줄 돈(환급), 양수는 더 걷을 돈(추가 납부)이에요."));
+  var ta=el("textarea"); ta.placeholder="성명\t소득세\t지방소득세\t우선\n홍길동\t-120,340\t-12,030\t\n김철수\t250,000\t25,000\t"; s1.appendChild(ta);
+  var r1=el("div","row"); s1.appendChild(r1); var fb=el("button","btn ghost","엑셀 파일 고르기"); fb.type="button"; r1.appendChild(fb);
+  var clr=el("button","btn ghost","표 비우기"); clr.type="button"; r1.appendChild(clr);
+  var fi=el("input"); fi.type="file"; fi.accept=".xlsx,.xls,.csv"; fi.hidden=true; s1.appendChild(fi);
+  var m1=el("div","tkmsg"); s1.appendChild(m1);
+  function msg(t,k){ m1.textContent=t||""; m1.className="tkmsg"+(t?" on "+(k||"ok"):""); }
+  ta.onchange=function(){ S.rows=ta.value.split(/\r?\n/).map(function(l){ return l.split("\t"); }); save(); draw(); };
+  fb.onclick=function(){ fi.click(); };
+  clr.onclick=function(){ S.rows=[]; S.split={}; ta.value=""; save(); draw(); };
+  fi.onchange=function(){ var f=fi.files[0]; fi.value=""; if(!f) return; msg("엑셀을 읽는 중…","ok");
+    needXLSX().then(function(){ return f.arrayBuffer(); }).then(function(b){ var wb=XLSX.read(b,{type:"array"}), sh=wb.Sheets[wb.SheetNames[0]];
+      S.rows=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:""}); ta.value=S.rows.map(function(r){ return r.join("\t"); }).join("\n"); save(); msg(f.name+"의 첫 시트를 읽었어요.","ok"); draw(); })
+    .catch(function(e){ msg("엑셀을 읽지 못했어요("+(e&&e.message||e)+").","warn"); }); };
+  ta.value=S.rows.map(function(r){ return r.join("\t"); }).join("\n");
+  /* ② 방식 */
+  var s2=el("div","yjsec"); x.appendChild(s2); s2.appendChild(el("h4",null,"② 처리 방식"));
+  var r2=el("div","row"); s2.appendChild(r2);
+  [["law","법대로 (2월 전액 환급 · 이월 조정 · 분납)"],["cha","차수 배분 (1~4차로 나눠 환급 · 실무 방식)"]].forEach(function(o){ var l=el("label","c"), r=el("input"); r.type="radio"; r.name="yjmode"; r.checked=S.mode===o[0];
+    r.onchange=function(){ S.mode=o[0]; save(); draw(); }; l.appendChild(r); l.appendChild(document.createTextNode(o[1])); r2.appendChild(l); });
+  var s3=el("div","yjsec"); x.appendChild(s3);
+  function inp(v,on){ var i=el("input"); i.type="text"; i.inputMode="numeric"; i.className="m"; i.value=v?comma(v):""; i.placeholder="0"; i.onchange=function(){ on(i.value===""?"":num(i.value)); save(); draw(); }; return i; }
+  function table(head,rows,cls){ var wr=el("div","wrap"), t=el("table"), h=el("tr"); head.forEach(function(c){ h.appendChild(el("th",null,c)); }); t.appendChild(h);
+    rows.forEach(function(r){ var tr=el("tr",r.cls||null); r.c.forEach(function(c,i){ var td=el("td",null,c==null?"":String(c)); if(i&&typeof r.n!=="undefined"&&r.n[i]!=null){ td.className="n"+(r.n[i]<0?" neg":r.n[i]>0?" pos":""); } tr.appendChild(td); }); t.appendChild(tr); });
+    wr.appendChild(t); return wr; }
+  var TN={it:"소득세",lt:"지방소득세"}, last=null;
+  function draw(){ s3.innerHTML=""; var T=readTable(S.rows), P=T.people; last=null;
+    if(!P.length){ s3.appendChild(el("p","note","① 표를 넣으면 여기에 결과가 나와요.")); return; }
+    var mp=T.map, hd=T.head?S.rows.filter(function(r){ return r&&r.some(function(c){ return String(c).trim(); }); })[0]:null;
+    var nm=function(i){ return i<0?"없음":hd?String(hd[i]):(i+1)+"번째 열"; };
+    s3.appendChild(el("p","note","읽은 열: 이름="+nm(mp.name)+" · 소득세="+nm(mp.it)+" · 지방소득세="+(T.noLt?"없음(소득세의 10%로 셈)":nm(mp.lt))+" · 우선="+nm(mp.pri)+" — "+P.length+"명"));
+    if(S.mode==="law") law(P); else cha(P);
+    var r=el("div","row"); s3.appendChild(r); var xb=el("button","btn","엑셀로 저장"); xb.type="button"; r.appendChild(xb);
+    xb.onclick=function(){ needXLSX().then(function(){ out(); }).catch(function(e){ msg(e.message,"warn"); }); };
+  }
+  function law(P){
+    s3.appendChild(el("h4",null,"③ 원천세 넣기"));
+    var g=el("div","grid"); s3.appendChild(g); g.appendChild(el("span")); ["2월","3월","4월","5월"].forEach(function(m){ g.appendChild(el("b",null,m)); });
+    ["it","lt"].forEach(function(k){ g.appendChild(el("span",null,TN[k]+(k==="it"?" 원천세":" 특별징수"))); [0,1,2,3].forEach(function(i){ g.appendChild(inp(S.w[k][i],function(v){ S.w[k][i]=v; })); }); });
+    s3.appendChild(el("p","note","연말정산 몫을 빼고 그달 급여에서 뗀(뗄) 세액 합계예요. 3월부터 비우면 2월과 같다고 봐요."));
+    var r=el("div","row"); s3.appendChild(r); r.appendChild(el("span",null,"2월 원천세로 환급을 다 못 메우면:"));
+    [["carry","다음 달 원천세에서 이어서 빼기(이월 조정)"],["apply","세무서에 환급신청"]].forEach(function(o){ var l=el("label","c"), q=el("input"); q.type="radio"; q.name="yjhow"; q.checked=S.how===o[0]; q.onchange=function(){ S.how=o[0]; save(); draw(); }; l.appendChild(q); l.appendChild(document.createTextNode(o[1])); r.appendChild(l); });
+    var big=P.filter(function(p){ return p.it>0&&f10(p.it)>100000; });
+    if(big.length){ var sb=el("div","row"); s3.appendChild(sb); sb.appendChild(el("span",null,"추가 납부 10만원 넘는 "+big.length+"명 분납(2·3·4월):"));
+      var all=el("button","btn ghost",big.every(function(p){ return S.split[p.name]; })?"모두 풀기":"모두 분납"); all.type="button"; sb.appendChild(all);
+      all.onclick=function(){ var on=!big.every(function(p){ return S.split[p.name]; }); big.forEach(function(p){ if(on) S.split[p.name]=1; else delete S.split[p.name]; }); save(); draw(); };
+      big.forEach(function(p){ var l=el("label","c"), c=el("input"); c.type="checkbox"; c.checked=!!S.split[p.name]; c.onchange=function(){ if(c.checked) S.split[p.name]=1; else delete S.split[p.name]; save(); draw(); }; l.appendChild(c); l.appendChild(document.createTextNode(p.name+" "+comma(f10(p.it)))); sb.appendChild(l); }); }
+    var R=lawCalc(P,{w:S.w,split:S.split,how:S.how}); last={mode:"law",P:P,R:R};
+    s3.appendChild(el("h4",null,"④ 결과"));
+    ["it","lt"].forEach(function(k){ var t=R.tax[k], f=t.feb, sm=el("div","sum"); s3.appendChild(sm);
+      sm.appendChild(el("b",null,TN[k])); sm.appendChild(el("div",null,"환급 "+t.nR+"명 "+won(t.R)+" · 추가 납부 "+t.nC+"명 "+won(t.C)+(t.nS?" (분납 "+t.nS+"명)":"")));
+      sm.appendChild(el("div",null,"2월: 원천세 "+won(f.w)+" + 2월에 걷는 추가 납부 "+won(f.col)+" − 환급 "+won(f.ref)+" = "+(f.pay>=0?"낼 세액 "+won(f.pay):"모자람 "+won(-f.pay))));
+      if(f.pay<0&&S.how==="apply") sm.appendChild(el("div",null,"→ 세무서에 환급신청할 금액 "+won(t.apply)+" (2월에는 낼 세액 0원)"));
+      if(f.pay<0&&S.how!=="apply"){ t.rows.forEach(function(q){ sm.appendChild(el("div",null,"→ "+(q.mon>12?"다음 해 "+(q.mon-12):q.mon)+"월: 원천세 "+won(q.w)+(q.col?" + 분납 "+won(q.col):"")+"에서 "+won(q.ded)+" 빼고 낼 세액 "+won(q.pay)+(q.rem?" · 남은 환급 "+won(q.rem):" · 끝"))); });
+        if(t.left) sm.appendChild(el("div","bad","12월까지 빼도 "+won(t.left)+"이 남아요. 환급신청을 고르는 게 나아요.")); }
+      if(k==="lt"&&f.pay<0) sm.appendChild(el("div","note","지방소득세 이월 조정은 법에 따로 적혀 있지 않아요. 소득세처럼 처리하는지 교육청 안내로 확인하세요(지방세법 시행령 제100조의7)."));
+    });
+    s3.appendChild(el("p","note","직원에게는 환급액을 2월 급여에서 다 돌려줘요(소득세법 제137조②). 표의 −는 돌려줄 돈, +는 걷을 돈이에요."));
+    var rows=R.per.map(function(q){ var a=q.it, b=q.lt; return {c:[q.name+(q.split?" (분납)":"")].concat(a.map(sgn),b.map(sgn)),n:[null].concat(a,b)}; });
+    var tot=[0,1,2].map(function(i){ return R.per.reduce(function(s,q){ return s+q.it[i]; },0); }).concat([0,1,2].map(function(i){ return R.per.reduce(function(s,q){ return s+q.lt[i]; },0); }));
+    rows.push({cls:"tot",c:["합계"].concat(tot.map(sgn)),n:[null].concat(tot)});
+    s3.appendChild(table(["이름","소득세 2월","3월","4월","지방소득세 2월","3월","4월"],rows));
+  }
+  function cha(P){
+    s3.appendChild(el("p","tkmsg on warn","차수 배분은 법 규정이 아니라 일부 학교의 실무 방식이에요. 법은 직원 환급을 2월 급여에서 다 주도록 정해요(소득세법 제137조②)."));
+    s3.appendChild(el("h4",null,"③ 차수별 재원 넣기"));
+    var g=el("div","grid"); s3.appendChild(g); g.appendChild(el("span")); ["1차","2차","3차","4차"].forEach(function(m){ g.appendChild(el("b",null,m)); });
+    ["it","lt"].forEach(function(k){ g.appendChild(el("span",null,TN[k])); [0,1,2,3].forEach(function(i){ g.appendChild(inp(S.funds[k][i],function(v){ S.funds[k][i]=v; })); }); });
+    s3.appendChild(el("p","note","차수마다 환급에 쓸 수 있는 세액이에요. 1차에는 연말정산 추가 납부액이 저절로 더해지고, 쓰고 남은 돈은 다음 차수로 넘어가요."));
+    var r=el("div","row"); s3.appendChild(r); r.appendChild(el("span",null,"우선 표시한 사람 다음은:"));
+    [["small","적게 받을 사람부터 다 주기(다 못 주면 남은 만큼)"],["equal","똑같이 나누기(10원 단위)"]].forEach(function(o){ var l=el("label","c"), q=el("input"); q.type="radio"; q.name="yjmeth"; q.checked=S.method===o[0]; q.onchange=function(){ S.method=o[0]; save(); draw(); }; l.appendChild(q); l.appendChild(document.createTextNode(o[1])); r.appendChild(l); });
+    var C={}; s3.appendChild(el("h4",null,"④ 결과")); last={mode:"cha",P:P,C:C};
+    ["it","lt"].forEach(function(k){ var c=chaCalc(P,k,S.funds[k],S.method), o=chaCalc(P,k,S.funds[k],S.method==="small"?"equal":"small"); C[k]=c;
+      var sm=el("div","sum"); s3.appendChild(sm); var un=c.unpaid.reduce(function(s,v){ return s+v; },0);
+      sm.appendChild(el("b",null,TN[k])); sm.appendChild(el("div",null,"환급할 돈 "+c.need.filter(Boolean).length+"명 "+won(c.N)+" · 추가 납부 "+won(c.col)+" (1차 재원에 더함)"));
+      c.pools.forEach(function(p,t){ sm.appendChild(el("div",null,(t+1)+"차: 쓸 돈 "+won(p)+" → 나눔 "+won(c.tot[t])+" · 남김 "+won(p-c.tot[t]))); });
+      sm.appendChild(el("div",un?"bad":null,un?"4차까지 못 준 돈 "+won(un)+" ("+c.unpaid.filter(Boolean).length+"명)":"4차까지 모두 돌려줬어요."+(c.left?" 남은 재원 "+won(c.left):"")));
+      var d1=c.pay.filter(function(x){ return x[0]>0; }).length, d2=o.pay.filter(function(x){ return x[0]>0; }).length;
+      sm.appendChild(el("div","note","비교: 1차에 받는 사람 "+(S.method==="small"?"적게 받을 사람부터 ":"똑같이 나누기 ")+d1+"명 · "+(S.method==="small"?"똑같이 나누기 ":"적게 받을 사람부터 ")+d2+"명"));
+      var rows=[]; P.forEach(function(p,i){ if(!c.need[i]) return; var a=c.pay[i]; rows.push({c:[p.name+(p.pri?" (우선)":""),comma(c.need[i])].concat(a.map(function(v){ return v?comma(v):"-"; }),[c.unpaid[i]?comma(c.unpaid[i]):"-",comma(o.pay[i][0])])}); });
+      rows.push({cls:"tot",c:["합계",comma(c.N)].concat(c.tot.map(comma),[comma(un),comma(o.tot[0])])});
+      s3.appendChild(table(["이름","환급할 돈","1차","2차","3차","4차","못 준 돈",(S.method==="small"?"똑같이":"적게부터")+" 1차"],rows));
+    });
+  }
+  function out(){ var L=last; if(!L) return; var wb=XLSX.utils.book_new();
+    if(L.mode==="law"){ var R=L.R, a=[["구분","환급 인원","환급 합계","추가 납부 인원","추가 납부 합계","분납 인원","2월 원천세","2월 징수","2월 환급","2월 낼 세액(−는 모자람)",S.how==="apply"?"환급신청 금액":"이월 끝나고 남은 돈"]];
+      ["it","lt"].forEach(function(k){ var t=R.tax[k]; a.push([TN[k],t.nR,t.R,t.nC,t.C,t.nS,t.feb.w,t.feb.col,t.feb.ref,t.feb.pay,S.how==="apply"?t.apply:t.left]); });
+      a.push([]); a.push(["이월 조정","달","원천세","분납 징수","뺀 환급","낼 세액","남은 환급"]);
+      ["it","lt"].forEach(function(k){ R.tax[k].rows.forEach(function(q){ a.push([TN[k],q.mon>12?"다음 해 "+(q.mon-12)+"월":q.mon+"월",q.w,q.col,q.ded,q.pay,q.rem]); }); });
+      var b=[["이름","분납","소득세 2월","소득세 3월","소득세 4월","지방소득세 2월","지방소득세 3월","지방소득세 4월"]];
+      R.per.forEach(function(q){ b.push([q.name,q.split?"분납":""].concat(q.it,q.lt)); });
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),"요약"); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(b),"사람별(−환급,+징수)");
+    } else { var s=[["구분","차수","쓸 돈","나눈 돈","남긴 돈"]];
+      ["it","lt"].forEach(function(k){ var c=L.C[k]; c.pools.forEach(function(p,t){ s.push([TN[k],(t+1)+"차",p,c.tot[t],p-c.tot[t]]); }); s.push([TN[k],"못 준 돈","",c.unpaid.reduce(function(x,v){ return x+v; },0),""]); });
+      var h=["이름","우선","소득세 환급","소득세 1차","2차","3차","4차","소득세 못 준 돈","지방소득세 환급","지방 1차","2차","3차","4차","지방 못 준 돈"], b2=[h];
+      L.P.forEach(function(p,i){ var a1=L.C.it, a2=L.C.lt; if(!a1.need[i]&&!a2.need[i]) return; b2.push([p.name,p.pri?"○":"",a1.need[i]].concat(a1.pay[i],[a1.unpaid[i],a2.need[i]],a2.pay[i],[a2.unpaid[i]])); });
+      XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(s),"차수 요약"); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(b2),"사람별 차수");
+    }
+    var o=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    saveFile(new Blob([o],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"연말정산_환급배분_"+(L.mode==="law"?"법대로_":"차수_")+today()+".xlsx").then(function(){ msg("엑셀로 저장했어요.","ok"); }); }
+  draw();
+}
+function buildTabs(root){
+  if(!document.getElementById("yj-rcss")){ var s=document.createElement("style"); s.id="yj-rcss"; s.textContent=RCSS; document.head.appendChild(s); }
+  var tab=lsGet("yj.tab","chk"); root.innerHTML="";
+  var w=el("div","yj"), bar=el("div","yjtabs"), body=el("div"); w.appendChild(bar); w.appendChild(body); root.appendChild(w);
+  [["chk","자료 취합 점검"],["ref","환급·분납 배분"]].forEach(function(t){ var b=el("button",null,t[1]); b.type="button"; b.setAttribute("aria-pressed",tab===t[0]?"true":"false");
+    b.onclick=function(){ lsSet("yj.tab",t[0]); buildTabs(root); }; bar.appendChild(b); });
+  if(tab==="ref") buildRefund(body); else build(body);
+}
+window.TKNATIVE=window.TKNATIVE||{}; window.TKNATIVE.yj=buildTabs;
 })();

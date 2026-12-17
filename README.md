@@ -48,7 +48,7 @@
 | `native/pay.js` | 급여 시뮬레이터(학교급여시뮬레이터 앱의 한 달 급여명세·1년 급여대장·퇴직급여) | `parts/pay_markup.html`·`parts/pay.css` 고친 뒤 `python3 -I make_pay.py` (엔진: `src/pay/app.js` 원본 그대로, 매년 요율·봉급표는 `src/pay/rates-config.json`) |
 | `native/bus.js` | 통학차량 노선도(Tmap 지도·길찾기, 키는 사용자 발급 브라우저용 키라 파일에 그대로 둠) | 직접 |
 | `native/yb.js` | 국내여비 계산기(한 건 계산·한 달 정산, 엑셀은 열을 골라 읽음) | 직접. 고친 뒤 `node native/yb_test.js`로 계산 점검 |
-| `native/yj.js` | 연말정산 취합 점검(간소화 PDF) + 환급·분납 배분 탭(법대로 이월·분납 / 1~4차 차수 배분) | 직접. 고친 뒤 `node native/yj_test.js`로 배분 계산 점검 |
+| `native/yj.js` | 연말정산 따라가기(경남 흐름도 7단계, 2단계에 간소화 PDF 취합 점검, 6단계에 환급·분납 배분) | 직접. 고친 뒤 `node native/yj_test.js`로 배분 계산 점검 |
 | `make_sg_native.py`, `parts/sg_ui.js` | 쓰지 않는 예전 송금내역서 화면 | — |
 | `gbfiles/`, `tbfiles/`, `prifiles/` | 내려받기 서식·자료 | 그대로 복사됨 |
 | `reports/` | 검토·수정 기록 | — |

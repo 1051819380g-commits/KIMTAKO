@@ -2203,24 +2203,14 @@ function ckHome(){
   var lay=el("div","ckh-lay"), lcol=el("div","ckh-main"), mb=el("section","ckh-mon"); lcol.appendChild(mb); lay.appendChild(lcol); w.appendChild(lay);
   try{ if(!localStorage.getItem("kbg.montour")) localStorage.setItem("kbg.montour","1"); }catch(e){}   /* 첫 화면에서 달력 사용법이 저절로 뜨지 않게(달력 줄 '사용법'으로 볼 수 있음) */
   ckMon.box=mb; ckMon();
-  var wc=el("div","ckh-wk"), rc=el("div","ckh-r");   /* 12-15: 달력 | 이번 주 | 도구 칸, 아래 넓게 이번 달 남은 일 */
+  var wc=el("div","ckh-wk"), rc=el("div","ckh-r");   /* 12-15: 달력 | 이번 주 | 도구 칸, 오른쪽 업무 찾기 상자 */
   function box(h,sub,fill,act){ var s=el("section","ckh-box"), hh=el("h3",null,h); if(sub) hh.appendChild(el("small",null,sub)); if(act) hh.appendChild(act); s.appendChild(hh); fill(s); return s; }
   var wkEnd=new Date(today.getTime()+6*864e5);
+  var all=el("button","ckh-link","연간 달력"); all.type="button"; all.onclick=function(){ CK.mode="cal"; ckSave(); ckRender(); window.scrollTo(0,0); };
   wc.appendChild(box("이번 주 할 일",(M)+"/"+D+" ~ "+(wkEnd.getMonth()+1)+"/"+wkEnd.getDate(),function(s){
     if(!week.length) s.appendChild(el("p","note","이번 주에 날짜가 정해진 마감이 없어요."));
-    week.forEach(function(u){ var r=ckCalRow(u.x,lab(u)); if(dd(u.t)<=2) r.classList.add("ckh-hot"); s.appendChild(r); }); }));
-  var all=el("button","ckh-link","연간 달력 전체 보기"); all.type="button"; all.onclick=function(){ CK.mode="cal"; ckSave(); ckRender(); window.scrollTo(0,0); };
-  var restBox=box("이번 달 남은 일",null,function(s){
-    if(!rest.length&&!loose.length){ s.appendChild(el("p","note","이번 달에 남은 일정이 없어요.")); return; }
-    /* 12-15: 업무(분야)별로 묶음 — 분야 순서는 메뉴와 같게, 안에서는 날짜 순 → 날짜 미정 */
-    var G={}; rest.forEach(function(u){ (G[u.x.cat]=G[u.x.cat]||[]).push(ckCalRow(u.x,lab(u))); });
-    loose.forEach(function(x){ (G[x.cat]=G[x.cat]||[]).push(ckCalRow(x,ckCalCut(x.dl,M+"월"))); });
-    var g=el("div","ckh-grid"); s.appendChild(g);
-    Object.keys(G).sort(function(a,b){ return CKCATS.indexOf(a)-CKCATS.indexOf(b); }).forEach(function(c){
-      /* 12-15: 분야별로 접어 둠(펼친 분야는 다시 그려도 유지) */
-      var gp=el("details","ckh-grp"), h=el("summary",null); h.appendChild(el("span","ckcg ckh-gdot c"+CKCATS.indexOf(c))); h.appendChild(document.createTextNode(c)); h.appendChild(el("small",null,G[c].length+"건")); gp.appendChild(h);
-      if(ckHome.op[c]) gp.open=true; gp.addEventListener("toggle",function(){ ckHome.op[c]=gp.open; });
-      G[c].forEach(function(r){ gp.appendChild(r); }); g.appendChild(gp); }); },all); restBox.classList.add("ckh-rest");
+    week.forEach(function(u){ var r=ckCalRow(u.x,lab(u)); if(dd(u.t)<=2) r.classList.add("ckh-hot"); s.appendChild(r); }); },all));
+  var restBox=box("업무 찾기","문서철을 눌러 보세요",function(s){ s.classList.add("ckbxm"); CKGROUPS.forEach(function(G){ var x=ckBox(G,"",function(c){ CK.ix=c; ckIdxGo(G[0]); }); if(x) s.appendChild(x); }); }); restBox.classList.add("ckh-rest");
   /* 하던 업무 */
   var cs=(CK.cases||[]).filter(function(c){ var n=ckCount(c); return CKBY[c.t]&&n.d<n.n; });
   if(cs.length) rc.appendChild(box("하던 업무",null,function(s){ cs.slice(0,5).forEach(function(c){ var n=ckCount(c), b=el("button","ckh-case"); b.type="button";
@@ -2583,22 +2573,24 @@ var CKIXH={"회계":"지출·결산·세무·법인카드","계약":"수의계�
 function ckIxCats(g){ var L=CKGROUPS.filter(function(x){ return x[0]===g; })[0][1].slice(), o=g==="교무"&&CKLVORD[CK.lv||"중고등"];
   if(o) L=o.concat(L.filter(function(c){ return o.indexOf(c)<0; }));
   return L.filter(function(cat){ return CKL.some(function(c){ return ckSee(c,cat); }); }); }
+function ckBox(G,cur,pick){   /* 보존상자 하나: 업무 찾기 화면과 이번 달 오른쪽 칸이 같이 쓴다 */
+    var g=G[0], cs=ckIxCats(g); if(!cs.length) return null;
+    var sec=el("section","ckbx"); sec.dataset.g=g; sec.setAttribute("aria-label",g+"업무 보존상자");
+    var fs=el("div","ckbxf"); fs.style.setProperty("--n",cs.length); fs.style.setProperty("--m",Math.ceil(cs.length/2));
+    cs.forEach(function(c){ var on=c===cur, b=el("button","ckcg ckbf c"+CKCATS.indexOf(c)), p=el("span","pl"+(c.length>5?" lg":"")); b.type="button"; b.setAttribute("aria-expanded",on?"true":"false"); b.setAttribute("aria-label",c+(CKIXH[c]?" ("+CKIXH[c]+")":""));
+      p.appendChild(el("b",null,c)); b.appendChild(p);
+      if(CKIXH[c]){ var sm=el("small"); CKIXH[c].split("·").forEach(function(x){ sm.appendChild(el("span",null,x)); }); b.appendChild(sm); }
+      b.onclick=function(){ pick(c,on); };
+      fs.appendChild(b); });
+    var n=CKL.filter(function(c){ return ckVis(c)&&G[1].some(function(k){ return ckIn(c,k); }); }).length;
+    var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,g+"업무")); st.appendChild(el("span",null,"문서철 "+cs.length+"권 · 업무 "+n+"개")); lip.appendChild(st);
+    sec.appendChild(fs); sec.appendChild(lip); return sec; }
 function ckIdx(){
   var d=$("#ckdetail"), y=window.scrollY, was=!!d.querySelector(".ckbx"); d.textContent="";
   if(CK.ix&&ckIxCats(ckGrpOf(CK.ix)).indexOf(CK.ix)<0) CK.ix="";
   var hd=el("div","ckbxh"); hd.appendChild(el("h2",null,"업무 찾기")); hd.appendChild(el("p",null,"문서철을 누르면 안에 든 업무가 펼쳐져요.")); d.appendChild(hd);
-  CKGROUPS.forEach(function(G){ var g=G[0], cs=ckIxCats(g); if(!cs.length) return;
-    var sec=el("section","ckbx"); sec.dataset.g=g; sec.setAttribute("aria-label",g+"업무 보존상자");
-    var fs=el("div","ckbxf"); fs.style.setProperty("--n",cs.length); fs.style.setProperty("--m",Math.ceil(cs.length/2));
-    cs.forEach(function(c){ var on=c===CK.ix, b=el("button","ckcg ckbf c"+CKCATS.indexOf(c)), p=el("span","pl"+(c.length>5?" lg":"")); b.type="button"; b.setAttribute("aria-expanded",on?"true":"false"); b.setAttribute("aria-label",c+(CKIXH[c]?" ("+CKIXH[c]+")":""));
-      p.appendChild(el("b",null,c)); b.appendChild(p);
-      if(CKIXH[c]){ var sm=el("small"); CKIXH[c].split("·").forEach(function(x){ sm.appendChild(el("span",null,x)); }); b.appendChild(sm); }
-      b.onclick=function(){ CK.ix=on?"":c; CK.ixg=g; ckSave(); ckRender(); var n=document.querySelector('.ckbf[aria-expanded=true]'); if(n) n.focus({preventScroll:true}); };
-      fs.appendChild(b); });
-    var n=CKL.filter(function(c){ return ckVis(c)&&G[1].some(function(k){ return ckIn(c,k); }); }).length;
-    var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,g+"업무")); st.appendChild(el("span",null,"문서철 "+cs.length+"권 · 업무 "+n+"개")); lip.appendChild(st);
-    sec.appendChild(fs); sec.appendChild(lip); d.appendChild(sec);
-    if(CK.ix&&cs.indexOf(CK.ix)>=0) d.appendChild(ckIxFile(CK.ix)); });
+  CKGROUPS.forEach(function(G){ var x=ckBox(G,CK.ix,function(c,on){ CK.ix=on?"":c; CK.ixg=G[0]; ckSave(); ckRender(); var n=document.querySelector('.ckbf[aria-expanded=true]'); if(n) n.focus({preventScroll:true}); }); if(!x) return;
+    d.appendChild(x); if(CK.ix&&ckIxCats(G[0]).indexOf(CK.ix)>=0) d.appendChild(ckIxFile(CK.ix)); });
   if(was){ window.scrollTo(0,y); var f=d.querySelector(".ckbo"); if(f&&f.getBoundingClientRect().top>innerHeight*.62) f.previousSibling.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}); }
 }
 function ckIxFile(cat){   /* 펼친 문서철 */
@@ -2616,7 +2608,7 @@ function ckIxFile(cat){   /* 펼친 문서철 */
 function ckIdxGo(g){ var t=CK.mode==="flow"&&(CKBY[(ckCase(CK.cur)||{}).t]||CKBY[CK.pv]), c=t?t.cat:CK.ix||"";
   if(g&&c&&ckGrpOf(c)!==g) c="";
   CK.ix=c; CK.ixg=g||(c?ckGrpOf(c):CK.ixg||"행정"); CK.mode="idx"; ckSave(); ckRender(); window.scrollTo(0,0);
-  var b=document.querySelector('.ckbx[data-g="'+CK.ixg+'"]'); if(b&&b.previousElementSibling&&!b.previousElementSibling.matches(".ckbxh")) b.scrollIntoView({block:"start"}); }
+  var b=document.querySelector('.ckbx[data-g="'+CK.ixg+'"]'); if(!b) return; var o=document.querySelector(".ckbo"); if(!b.previousElementSibling.matches(".ckbxh")||o&&o.getBoundingClientRect().top>innerHeight*.62) b.scrollIntoView({block:"start"}); }
 window.ckIdxGo=ckIdxGo;
 /*/ckidx*/
 /* 업무 메뉴 3단: [연간 달력][행정][교무] → (마우스를 올리면) 분야 리본 → (분야에 올리면) 업무 목록. 모바일은 누르면 열고 다시 누르면 닫기.
@@ -4255,6 +4247,12 @@ section.ckbo{margin-top:46px!important}
 .ckbxf button.ckbf{height:154px;padding-top:9px}.ckbf small{display:none}.ckbf .pl{height:116px;max-width:36px}.ckbf .pl b{font-size:14.5px}.ckbf .pl.lg b{font-size:13px}
 .ckbx{padding:26px 11px 0}.ckbx::before{inset:44px 0 0}.ckbxl{margin:-12px -11px 0;padding:11px 12px 12px}.ckbxl::after{width:46px;right:14px}.ckbxs{gap:8px;padding:6px 11px 7px}.ckbxs b{font-size:17px}.ckbxs span{font-size:12px}
 .ckbxf button.ckbf[aria-expanded=true]{height:168px;margin-top:-14px;z-index:1}.ckixl{grid-template-columns:minmax(0,1fr);padding:2px 10px}section.ckbo.ckcg{padding:12px 10px 12px 28px}.ckbo::before,.ckbo::after{left:8px;width:12px;height:12px}}
+/* 이번 달 오른쪽 칸의 작은 상자 */
+.ckbxm{padding:14px 12px 12px!important}.ckbxm .ckbx{margin:0 0 16px;padding:12px 9px 0}.ckbxm .ckbx:last-child{margin-bottom:0}.ckbxm .ckbx::before{inset:30px 0 0;border-width:5px}
+.ckbxm .ckbxf{grid-template-columns:repeat(var(--m),minmax(0,1fr));gap:7px 2px}.ckbxm .ckbxf button.ckbf{height:138px;padding:8px 2px 0}.ckbxm .ckbf small{display:none}
+.ckbxm .ckbf .pl{height:106px;width:calc(100% - 6px);max-width:32px}.ckbxm .ckbf .pl b{font-size:14px}.ckbxm .ckbf .pl.lg b{font-size:12px}
+.ckbxm .ckbxl{margin:-12px -9px 0;padding:9px 10px 10px}.ckbxm .ckbxl::after{width:34px;height:15px;margin-top:-7px;right:12px}.ckbxm .ckbxs{gap:7px;padding:5px 9px 6px}.ckbxm .ckbxs b{font-size:15px}.ckbxm .ckbxs span{font-size:11.5px}
+@media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
 @media (prefers-reduced-motion:reduce){.ckbxf button.ckbf{transition:none}section.ckbo.ckcg{animation:none}}
 </style><!--/cknote-->
 </body>

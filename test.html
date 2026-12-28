@@ -1708,7 +1708,7 @@ function ckFav(){   /* 머리글 '★ 자주 찾는 업무' 단추를 누르면 
     document.addEventListener("keydown",function(e){ if(e.key==="Escape") close(); }); }
 }
 function ckSearchBox(box,onUse){
-  var w=el("div","cksearch"), q=el("input"), res=el("div","ckres"); q.type="search"; q.placeholder="업무·단계 검색 (예: 하자, 추경, 정정)"; q.setAttribute("aria-label","업무·단계 검색"); q.value=CKQ;
+  var w=el("div","cksearch"), q=el("input"), res=el("div","ckres"); q.type="search"; q.placeholder="업무 검색 (예: 추경)"; q.setAttribute("aria-label","업무·단계 검색"); q.value=CKQ;
   function norm(x){ return (x||"").toLowerCase().replace(/\s+/g,""); }
   function run(){ CKQ=q.value; res.textContent=""; var ws=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(norm); if(!ws.length) return;
     var hit=function(h){ h=norm(h); return ws.every(function(x){ return h.indexOf(x)>=0; }); }, G=[];
@@ -4170,6 +4170,12 @@ header #cktools .cktc b{font-weight:600}
 .ckau-dot .x,.ckflpic .node .ckmk .x{fill:none!important;stroke:var(--nx)!important;stroke-width:3.2px!important;stroke-linecap:round}
 .ckmkl{z-index:2;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:19px;line-height:1.2;color:var(--nk)}.ckmkl span{display:inline-flex;align-items:center;gap:6px;position:static!important}
 @media (max-width:600px){.ckst{left:-12px;top:-13px}.ckst svg{width:40px;height:16px}.ckchart .ckau-dot{right:-4px}.ckmkl{font-size:17px}}
+/* 업무 검색창: 눈에 띄게 */
+#ckcats .cksearch .ckqico{display:block!important;position:absolute;left:13px;top:50%;width:19px;height:19px;margin:-9.5px 0 0;color:var(--accent);pointer-events:none;z-index:1}
+#ckcats .cksearch input{height:48px;padding:0 10px 0 40px;font-size:15px;font-weight:600;border:2px solid var(--accent);border-radius:12px;background:var(--surface);box-shadow:0 2px 8px rgba(40,50,110,.14)}
+#ckcats .cksearch input::placeholder{color:var(--muted);opacity:1;font-weight:500}
+#ckcats .cksearch input:focus{box-shadow:0 0 0 4px var(--accent-soft)}
+@media (max-width:600px){#ckcats .cksearch{flex:1 1 100%;margin-left:0}}
 </style><!--/cknote-->
 </body>
 </html>

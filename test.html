@@ -1861,8 +1861,8 @@ function ckFlow(t){
     if(x===r.left||x<r.left&&x+w>r.left) y=r.bottom+8; if(y+h>innerHeight-8) y=Math.max(8,innerHeight-h-8);
     tipEl.style.left=x+"px"; tipEl.style.top=y+"px"; }
   var drawn=false; d.go=function(){ if(drawn) return; drawn=true;   /* 처음 보일 때 그린다(숨은 채로 그리면 너비를 못 잼) */
-    ckMermaid().then(function(M){ return Promise.race([document.fonts.load('18px "Nanum Pen Script"',ckFlowSrc(F)),new Promise(function(r){ setTimeout(r,4000); })]).then(function(){ return M; },function(){ return M; }); }).then(function(M){
-      M.initialize({startOnLoad:false,layout:M.ckElk?"elk":"dagre",elk:{mergeEdges:false,nodePlacementStrategy:"NETWORK_SIMPLEX",cycleBreakingStrategy:"DEPTH_FIRST"},securityLevel:"strict",theme:"base",themeCSS:".nodeLabel,.nodeLabel p{font-weight:400;line-height:1.12;word-break:keep-all}.nodeLabel small{display:block;font-size:16px;font-weight:400}.edgeLabel,.edgeLabel p{font-size:16px;font-weight:400}",themeVariables:{fontSize:"18px",fontFamily:getComputedStyle(pic).fontFamily},flowchart:{htmlLabels:true,useMaxWidth:false,wrappingWidth:150,nodeSpacing:24,rankSpacing:34,padding:10,curve:M.ckElk?"linear":"stepAfter"}});
+    ckMermaid().then(function(M){
+      M.initialize({startOnLoad:false,layout:M.ckElk?"elk":"dagre",elk:{mergeEdges:false,nodePlacementStrategy:"NETWORK_SIMPLEX",cycleBreakingStrategy:"DEPTH_FIRST"},securityLevel:"strict",theme:"base",themeCSS:".nodeLabel,.nodeLabel p{font-weight:600;line-height:1.32;word-break:keep-all}.nodeLabel small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.02em}.edgeLabel,.edgeLabel p{font-size:11.5px;font-weight:700}",themeVariables:{fontSize:"13px",fontFamily:getComputedStyle(document.body).fontFamily},flowchart:{htmlLabels:true,useMaxWidth:false,wrappingWidth:150,nodeSpacing:24,rankSpacing:34,padding:10,curve:M.ckElk?"linear":"stepAfter"}});
       return M.render("ckfl"+(++CKFLN),ckFlowSrc(F));
     }).then(function(r){ pic.innerHTML=r.svg;
       var sv=pic.querySelector("svg"), W=parseFloat(sv.getAttribute("width"))||sv.getBBox().width, H=W*sv.viewBox.baseVal.height/sv.viewBox.baseVal.width, z=1;
@@ -4129,11 +4129,12 @@ header #cktools .cktc b{font-weight:600}
 <filter id="ckrough" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".025" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="ckroughs" filterUnits="userSpaceOnUse" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".025" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
 <style>@import url('https://cdn.jsdelivr.net/npm/@fontsource/nanum-pen-script@5/400.css');
-/* 흐름도 = 노트 필기: 줄 노트 종이, 손글씨, 흔들린 펜 선, 형광펜. 팝업·원문 글은 그대로 */
+/* 흐름도 = 노트 필기: 줄 노트 종이, 흔들린 펜 선, 형광펜. 펜 글씨는 담당 이름·뜻풀이에만(칸 내용은 읽기 쉽게 원래 글꼴). 팝업·원문 글은 그대로 */
 :root{--np:#FFFEFA;--nl:#D9E6F2;--nm:#F0A5A5;--nk:#27324A;--ns:#5B6782;--nb:#2F6FB3;--nh:#C23B3B;--nw:#7A4FB5;--no:#5E6E86;--hb:#BFE0FF;--hh:#FFD0D0;--hw:#E2D0FF;--ho:#DDE3EA;--hy:#FFF08A;--hg:#C9F2B8;--nx:#D92D20;--nf:"Nanum Pen Script",var(--sans)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--np:#1A2130;--nl:#273247;--nm:#7A4148;--nk:#EEF1F7;--ns:#A9B4C8;--nb:#8FC1F5;--nh:#F59A9A;--nw:#C6A8F2;--no:#AAB6C8;--hb:#244A70;--hh:#6B2F35;--hw:#4A3670;--ho:#3A4557;--hy:#5E5216;--hg:#2A5430;--nx:#FF6F61}}
 :root[data-theme="dark"]{--np:#1A2130;--nl:#273247;--nm:#7A4148;--nk:#EEF1F7;--ns:#A9B4C8;--nb:#8FC1F5;--nh:#F59A9A;--nw:#C6A8F2;--no:#AAB6C8;--hb:#244A70;--hh:#6B2F35;--hw:#4A3670;--ho:#3A4557;--hy:#5E5216;--hg:#2A5430;--nx:#FF6F61}
-.ckchart,.ckflpic{font-family:var(--nf);color:var(--nk);background-color:var(--np);border:1px solid var(--line);border-radius:4px 12px 12px 4px;box-shadow:0 2px 0 -1px var(--np),0 3px 0 -1px var(--line),0 8px 18px -12px rgba(22,35,59,.4)}
+.ckchart .cklh,.ckmkl{font-family:var(--nf)}
+.ckchart,.ckflpic{color:var(--nk);background-color:var(--np);border:1px solid var(--line);border-radius:4px 12px 12px 4px;box-shadow:0 2px 0 -1px var(--np),0 3px 0 -1px var(--line),0 8px 18px -12px rgba(22,35,59,.4)}
 .ckchart{padding:18px 18px 26px 58px;row-gap:28px;column-gap:20px;
  background-image:radial-gradient(circle at 17px 50%,var(--ground) 6px,var(--line-strong) 6.5px,transparent 7.5px),linear-gradient(90deg,transparent 40px,var(--nm) 40px,var(--nm) 41.5px,transparent 41.5px),linear-gradient(transparent 27px,var(--nl) 27px);
  background-size:34px 84px,100% 100%,100% 28px;background-repeat:repeat-y,no-repeat,repeat}
@@ -4142,10 +4143,10 @@ header #cktools .cktc b{font-weight:600}
 .ckchart .cklane~.cklane{border-left:1.5px dashed var(--ns);opacity:.45}
 .ckchart .cklh{font-size:23px;font-weight:400;line-height:1.1;padding:7px 12px 3px;justify-self:center;border-radius:3px 9px 4px 10px;--h:var(--ho);color:var(--nk);background:linear-gradient(177deg,transparent 6px,var(--h) 7px,var(--h) calc(100% - 3px),transparent calc(100% - 2px))}
 .ckchart .cklh.b{--h:var(--hb)}.ckchart .cklh.h{--h:var(--hh)}.ckchart .cklh.w{--h:var(--hw)}
-.ckchart .cknode{font-family:inherit;font-size:21px;font-weight:400;line-height:1.12;color:var(--nk);background:none;border:0;padding:7px 6px 9px;--p:var(--no)}
+.ckchart .cknode{font-size:14px;font-weight:600;line-height:1.38;letter-spacing:-.01em;color:var(--nk);background:none;border:0;padding:7px 6px 9px;--p:var(--no)}
 .ckchart .cknode::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--np);border:1.8px solid var(--p);border-radius:14px 5px 16px 6px/6px 15px 7px 14px;filter:url(#ckrough)}
 .ckchart .cknode.b{--p:var(--nb)}.ckchart .cknode.h{--p:var(--nh)}.ckchart .cknode.w{--p:var(--nw)}
-.ckchart .cknode small{font-size:18px;font-weight:400;color:var(--p);letter-spacing:0}
+.ckchart .cknode small{font-size:12px;font-weight:700;color:var(--p);letter-spacing:0}
 .ckchart .cknode:hover{box-shadow:none}.ckchart .cknode:hover::before{background:var(--hy)}
 .ckchart .cknode:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .ckchart .cknode.done::before{background:var(--hg)}.ckchart .cknode.done small{color:var(--nk)}
@@ -4160,7 +4161,7 @@ header #cktools .cktc b{font-weight:600}
 .ckflpic .flowchart-link{stroke:var(--nk)!important;stroke-width:1.7px!important}
 .ckflpic marker path,.ckflpic .marker{fill:var(--nk)!important;stroke:var(--nk)!important}
 .ckflpic .edgeLabel,.ckflpic .edgeLabel p,.ckflpic .edgeLabel span,.ckflpic .labelBkg{background:var(--np)!important;background-color:var(--np)!important;color:var(--nh)!important}
-@media (max-width:600px){.ckchart{padding:12px 8px 18px;column-gap:10px;background-image:none,none,linear-gradient(transparent 27px,var(--nl) 27px)}.ckchart .cklane{margin:0 -5px}.ckchart .cknode{font-size:18px;padding:6px 4px 7px}.ckchart .cknode small{font-size:16px}.ckchart .cklh{font-size:19px;padding:6px 6px 2px}}
+@media (max-width:600px){.ckchart{padding:12px 8px 18px;column-gap:10px;background-image:none,none,linear-gradient(transparent 27px,var(--nl) 27px)}.ckchart .cklane{margin:0 -5px}.ckchart .cknode{font-size:12.5px;padding:6px 4px 7px}.ckchart .cknode small{font-size:11px}.ckchart .cklh{font-size:19px;padding:6px 6px 2px}}
 .ckst,.ckchart .ckau-dot{position:absolute;top:-10px;line-height:0;margin:0;padding:0;background:none;border-radius:0}
 .ckst{left:-15px;top:-17px}.ckchart .ckau-dot{right:-3px;top:-13px}
 .ckst .s,.ckflpic .node .ckmk .s{fill:none!important;stroke:var(--nx)!important;stroke-width:1.9px!important;stroke-linecap:round;stroke-linejoin:round}

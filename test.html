@@ -2206,6 +2206,8 @@ var CKTBTOP='<svg class="cktbt" viewBox="0 0 240 70" aria-hidden="true"><g strok
   +'<path d="M84 70V48c0-13 8-20 20-20h32c12 0 20 7 20 20v22h-11V50c0-7-4-11-11-11h-28c-7 0-11 4-11 11v20z" fill="var(--tb)"/>'
   +'<g transform="rotate(7 178 70)"><path d="M175 40h6v36h-6z" fill="var(--t1)"/><path d="M170 14c0-6 16-6 16 0v22c0 5-16 5-16 0z" fill="var(--t2)"/><path d="M178 17v14" fill="none"/></g>'
   +'<g transform="rotate(12 208 70)"><path d="M203 78V36c-7-3-10-9-8-17l1-6 7 4v9h10v-9l7-4 1 6c2 8-1 14-8 17v42z" fill="var(--t1)"/></g></g></svg>';
+document.addEventListener("click",function(e){ var f=document.querySelector(".ckh-fav[open]"); if(f&&!f.contains(e.target)) f.open=false; });
+document.addEventListener("keydown",function(e){ var f=e.key==="Escape"&&document.querySelector(".ckh-fav[open]"); if(f){ f.open=false; f.firstChild.focus(); } });
 function ckHome(){
   ckHome.op=ckHome.op||{};
   var d=$("#ckdetail"); d.textContent="";
@@ -2242,8 +2244,8 @@ function ckHome(){
     var dr=el("div","cktbd"); pick.forEach(function(t){ var b=el("button","cktbr"); b.type="button"; b.appendChild(el("b",null,t.name)); if(t.sum) b.title=t.sum;
       b.onclick=function(){ if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); }));
   var fv=(CK.fav||[]).filter(function(id){ return CKBY[id]; });
-  var fd=el("details","ckh-fav"), fs=el("summary",null,"자주 찾는 업무"); fs.appendChild(el("small",null,fv.length+"개")); fd.appendChild(fs); fd.open=!!CK.fvo;   /* 머리줄 오른쪽 아코디언 */
-  fd.addEventListener("toggle",function(){ if(!!CK.fvo!==fd.open){ CK.fvo=fd.open; ckSave(); } }); hd.appendChild(fd);
+  var fd=el("details","ckh-fav"), fs=el("summary",null,"자주 찾는 업무"); fs.appendChild(el("small",null,fv.length+"개")); fd.appendChild(fs);   /* 머리줄 오른쪽 아코디언. 아래를 밀지 않고 겹쳐 열리므로 늘 닫힌 채 시작하고, 바깥을 누르거나 Esc로 닫힌다 */
+  hd.appendChild(fd);
   (function(s){
     if(!fv.length){ s.appendChild(el("p","note","업무 화면의 별 단추를 누르면 여기에 모여요.")); return; }
     var ch=el("div","ckh-chips"); fv.forEach(function(id){ var b=el("button","ckh-chip",CKBY[id].title); b.type="button"; b.onclick=function(){ CK.pv=id; CK.cur=""; CK.mode="flow"; ckSave(); ckRender(); window.scrollTo(0,0); }; ch.appendChild(b); }); s.appendChild(ch); })(fd);
@@ -4309,12 +4311,14 @@ section.ckbo{margin-top:46px!important}
 .cktbr:hover{transform:translateY(3px)}.cktbr:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.cktbr{transition:none}}
 @media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
-.ckh-fav{box-sizing:border-box;width:330px;max-width:100%;margin-left:auto;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:0 14px}
+.ckh-fav{position:relative;z-index:30;box-sizing:border-box;width:330px;max-width:100%;margin-left:auto;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:0 14px}
 .ckh-fav>summary{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:15px;font-weight:800;cursor:pointer;list-style:none}.ckh-fav>summary::-webkit-details-marker{display:none}
 .ckh-fav>summary small{font-size:12.5px;font-weight:500;color:var(--muted)}
 .ckh-fav>summary::after{content:"";width:7px;height:7px;margin:-3px 3px 0 auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}.ckh-fav[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
 .ckh-fav>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
-.ckh-fav>.ckh-chips,.ckh-fav>.note{margin:0;padding:2px 0 12px}
+.ckh-fav::details-content{block-size:auto;overflow:visible;transition:none}
+.ckh-fav[open]{border-radius:12px 12px 0 0}
+.ckh-fav>.ckh-chips,.ckh-fav>.note{position:absolute;top:100%;left:-1px;right:-1px;box-sizing:border-box;margin:0;padding:4px 14px 14px;max-height:60vh;overflow-y:auto;background:var(--surface);border:1px solid var(--line-strong);border-top:0;border-radius:0 0 12px 12px;box-shadow:0 12px 24px rgba(20,28,60,.18)}
 @media (max-width:1679px){.ckh-fav{width:290px}}@media (max-width:700px){.ckh-fav{width:100%;margin-top:6px}}
 .ckh-lay>.ckjobs{grid-area:job;min-width:0;margin:0}
 .ckh-lay.hasjob{grid-template-areas:"cal job rest" "cal tl rest";grid-template-rows:auto 1fr}

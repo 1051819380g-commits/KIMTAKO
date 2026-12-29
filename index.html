@@ -1255,7 +1255,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
       <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 업무 찾기 상자, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
       <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
       <li>왼쪽 메뉴 <b>업무 찾기</b>를 누르면 행정·교무 보존상자가 나오고, 메뉴에도 회계·계약 같은 분야가 세로로 펼쳐져요(휴대폰은 아래 <b>업무</b> 탭). 회계·계약 같은 문서철을 누르면 안에 든 업무가 모두 펼쳐져요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
-      <li><b>업무 시작하기</b>를 누르면 <b>이번 달</b> 화면의 '하던 업무'에 단계별 업무 카드가 펼쳐져요. 카드를 달력으로 끌어 놓거나 날짜를 골라 넣어요. 업무 이름을 누르면 단계를 체크하고 메모를 적는 화면으로 가요.</li>
+      <li><b>업무 시작하기</b>를 누르면 <b>이번 달</b> 화면의 '하던 업무'에 단계별 업무 카드가 펼쳐져요. 카드를 달력으로 끌어 놓거나 날짜를 골라 넣어요. 업무 이름을 누르면 단계를 체크하고 메모를 적는 화면으로 가요. 오른쪽 위 <b>×</b>를 누르면 닫히고, 체크·메모는 남아서 닫은 업무에서 다시 열 수 있어요.</li>
       <li>회의일·개교일 같은 <b>★ 중심 일정</b>을 넣으면 공고 7일 전 같은 앞뒤 기한이 자동으로 잡혀요.</li>
       <li><b>이번 달</b> 달력에서 지난달·다음 달로 넘겨 보고, 일정을 끌어 날짜를 옮기고, 달력 밖으로 끌면 빼요. '+ 일정 추가'로 내 일정도 넣을 수 있어요.</li>
       <li>단계 안의 <b>기안문 예시</b>는 고쳐 쓰고 복사해 업무관리시스템에 붙여 넣어요. 계약 단계에는 <b>계약방법 찾기</b>가 있어요.</li>
@@ -2232,9 +2232,21 @@ function ckHome(){
   var restBox=box("업무 찾기","문서철을 눌러 보세요",function(s){ s.classList.add("ckbxm"); CKGROUPS.forEach(function(G){ var x=ckBox(G,"",function(c){ CK.ix=c; ckIdxGo(G[0]); }); if(x) s.appendChild(x); }); });
   /* 하던 업무 */
   var cs=(CK.cases||[]).filter(function(c){ var n=ckCount(c); return CKBY[c.t]&&!c.end&&n.d<n.n; });
-  if(cs.length) rc.appendChild(box("하던 업무",null,function(s){ s.classList.add("ckjobs"); cs.slice(0,5).forEach(function(c,ci){ var n=ckCount(c), b=el("button","ckh-case"); b.type="button";
+  var shut=(CK.cases||[]).filter(function(c){ return CKBY[c.t]&&cs.indexOf(c)<0; });
+  function again(){ var y=window.scrollY; ckSave(); ckHome(); window.scrollTo(0,y); }
+  function shutList(s){ if(!shut.length) return; var de=el("details","ckshut"); de.appendChild(el("summary",null,"닫은 업무 "+shut.length+"개")); de.open=!!ckHome.shopen; de.addEventListener("toggle",function(){ ckHome.shopen=de.open; });
+    shut.forEach(function(c){ var n=ckCount(c), w=el("div","ckshr"), b=el("button","ckshn",c.name||CKBY[c.t].title); b.type="button"; b.appendChild(el("small",null,n.d+"/"+n.n+"단계")); b.onclick=function(){ CK.mode="flow"; CK.cur=c.id; CK.pv=c.t; ckSave(); ckRender(); window.scrollTo(0,0); }; w.appendChild(b);
+      if(n.d<n.n){ var o=el("button","pill","다시 열기"); o.type="button"; o.setAttribute("aria-label",(c.name||CKBY[c.t].title)+" 다시 열기"); o.onclick=function(){ c.end=""; if(ckHome.shut===c.id) ckHome.shut=""; again(); }; w.appendChild(o); }
+      de.appendChild(w); }); s.appendChild(de); }
+  var jc=ckHome.shut&&shut.filter(function(c){ return c.id===ckHome.shut; })[0];   /* 방금 닫은 업무: 되돌리기 */
+  if(!cs.length&&!jc&&shut.length) setTimeout(function(){ var h=document.querySelector(".ckh-r"); if(h&&!h.querySelector(".ckshut")) h.appendChild(box("닫은 업무",null,shutList)); },0);   /* 하던 업무가 없으면 맨 아래에 작게 */
+  if(cs.length||jc) rc.appendChild(box("하던 업무",null,function(s){ s.classList.add("ckjobs");
+    if(jc){ var ms=el("p","ckshm","'"+(jc.name||CKBY[jc.t].title)+"' 업무를 닫았어요. "); ms.setAttribute("role","status"); var u=el("button","pill","되돌리기"); u.type="button"; u.onclick=function(){ jc.end=""; ckHome.shut=""; again(); }; ms.appendChild(u); s.appendChild(ms); }
+    cs.slice(0,5).forEach(function(c,ci){ var n=ckCount(c), b=el("button","ckh-case"); b.type="button";
     b.appendChild(el("b",null,c.name||CKBY[c.t].title)); var bar=el("span","ckh-bar"), f=el("i"); f.style.width=Math.round(n.d/n.n*100)+"%"; bar.appendChild(f); b.appendChild(bar); b.appendChild(el("small",null,n.d+"/"+n.n+"단계"));
-    b.onclick=function(){ CK.mode="flow"; CK.cur=c.id; CK.pv=c.t; ckSave(); ckRender(); window.scrollTo(0,0); }; s.appendChild(b); s.appendChild(ckJobs(c,c.co!=null?c.co:ci===0)); }); ckHome.pour=""; }));
+    b.onclick=function(){ CK.mode="flow"; CK.cur=c.id; CK.pv=c.t; ckSave(); ckRender(); window.scrollTo(0,0); };
+    var cw=el("div","ckjobh"), x=el("button","ckjobx"); x.type="button"; x.title="닫기 (체크·메모는 남아요)"; x.setAttribute("aria-label",(c.name||CKBY[c.t].title)+" 닫기"); x.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>';
+    x.onclick=function(){ c.end=ckToday(); ckHome.shut=c.id; again(); }; cw.appendChild(b); cw.appendChild(x); s.appendChild(cw); s.appendChild(ckJobs(c,c.co!=null?c.co:ci===0)); }); ckHome.pour=""; shutList(s); }));
   /* 도구 */
   var T=[], tm=document.getElementById("TKMETA"); try{ T=JSON.parse(tm.textContent).tools; }catch(e){}
   if(!tm&&!ckHome.re){ ckHome.re=1; setTimeout(function(){ if(CK.mode==="home") ckHome(); },400); }
@@ -3996,6 +4008,14 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckh-bar i{display:block;height:100%;background:var(--accent)}
 .ckh-case small{font-size:12px;color:var(--muted)}
 .ckjobs{scroll-margin-top:84px}
+.ckjobh{position:relative}.ckjobh .ckh-case{padding-right:40px}
+.ckjobx{position:absolute;top:5px;right:5px;width:32px;height:32px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.ckjobx svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.ckjobx:hover{background:var(--surface-3);color:var(--ink)}.ckjobx:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ckshm{margin:0 0 10px;padding:9px 11px;border-radius:8px;background:var(--surface-2);font-size:13px;line-height:1.6}.ckshm .pill,.ckshr .pill{font-size:12px;padding:3px 10px;white-space:nowrap}
+.ckshut>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:6px 2px}
+.ckshr{display:flex;align-items:center;gap:8px;padding:6px 2px;border-top:1px solid var(--line)}
+.ckshn{flex:1;min-width:0;text-align:left;font:inherit;font-size:13px;line-height:1.4;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}.ckshn small{display:block;font-size:11.5px;color:var(--muted)}.ckshn:hover{color:var(--accent-ink)}
 .ckjobl{margin:6px 0 14px}.ckjobl>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent-ink);padding:4px 2px}
 .ckjobl>.note{font-size:12px;margin:2px 2px 6px}
 .ckjw{display:grid;gap:6px;max-height:460px;overflow-y:auto;padding:2px}

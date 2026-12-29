@@ -2236,15 +2236,17 @@ function ckHome(){
   if(!tm&&!ckHome.re){ ckHome.re=1; setTimeout(function(){ if(CK.mode==="home") ckHome(); },400); }
   var pick=["pumui","yj","hb","ct"].map(function(k){ return T.filter(function(t){ return t.id===k; })[0]; }).filter(Boolean);
   T.forEach(function(t){ if(pick.length<4&&pick.indexOf(t)<0) pick.push(t); });
-  var side=el("div","ckh-rest"); side.appendChild(restBox);   /* 업무 찾기 상자 밑에 공구함 */
-  if(pick.length) side.appendChild(box("바로 쓰는 도구","서랍을 눌러 보세요",function(s){ s.classList.add("ckbxm"); var x=el("div","cktb"); x.innerHTML=CKTBTOP;
+  var side=el("div","ckh-rest"); side.appendChild(restBox);
+  if(pick.length) rc.appendChild(box("바로 쓰는 도구","서랍을 눌러 보세요",function(s){ s.classList.add("ckbxm"); var x=el("div","cktb"); x.innerHTML=CKTBTOP;
     var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,"공구함")); st.appendChild(el("span",null,"도구 "+pick.length+"개")); lip.appendChild(st); x.appendChild(lip);
     var dr=el("div","cktbd"); pick.forEach(function(t){ var b=el("button","cktbr"); b.type="button"; b.appendChild(el("b",null,t.name)); if(t.sum) b.title=t.sum;
       b.onclick=function(){ if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); }));
   var fv=(CK.fav||[]).filter(function(id){ return CKBY[id]; });
-  rc.appendChild(box("자주 찾는 업무",null,function(s){
+  var fd=el("details","ckh-fav"), fs=el("summary",null,"자주 찾는 업무"); fs.appendChild(el("small",null,fv.length+"개")); fd.appendChild(fs); fd.open=!!CK.fvo;   /* 머리줄 오른쪽 아코디언 */
+  fd.addEventListener("toggle",function(){ if(!!CK.fvo!==fd.open){ CK.fvo=fd.open; ckSave(); } }); hd.appendChild(fd);
+  (function(s){
     if(!fv.length){ s.appendChild(el("p","note","업무 화면의 별 단추를 누르면 여기에 모여요.")); return; }
-    var ch=el("div","ckh-chips"); fv.forEach(function(id){ var b=el("button","ckh-chip",CKBY[id].title); b.type="button"; b.onclick=function(){ CK.pv=id; CK.cur=""; CK.mode="flow"; ckSave(); ckRender(); window.scrollTo(0,0); }; ch.appendChild(b); }); s.appendChild(ch); }));
+    var ch=el("div","ckh-chips"); fv.forEach(function(id){ var b=el("button","ckh-chip",CKBY[id].title); b.type="button"; b.onclick=function(){ CK.pv=id; CK.cur=""; CK.mode="flow"; ckSave(); ckRender(); window.scrollTo(0,0); }; ch.appendChild(b); }); s.appendChild(ch); })(fd);
   var jb=rc.querySelector(".ckjobs"); if(jb){ lay.classList.add("hasjob"); lay.appendChild(jb); }   /* 카드를 끌어 놓기 쉽게 달력 옆 맨 위 */
   lay.appendChild(rc); lay.appendChild(side); d.appendChild(w);
 }
@@ -4307,7 +4309,13 @@ section.ckbo{margin-top:46px!important}
 .cktbr:hover{transform:translateY(3px)}.cktbr:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.cktbr{transition:none}}
 @media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
-@media (min-width:1680px){.ckh-lay:not(.hasjob){grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
+.ckh-fav{box-sizing:border-box;width:330px;max-width:100%;margin-left:auto;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:0 14px}
+.ckh-fav>summary{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:15px;font-weight:800;cursor:pointer;list-style:none}.ckh-fav>summary::-webkit-details-marker{display:none}
+.ckh-fav>summary small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.ckh-fav>summary::after{content:"";width:7px;height:7px;margin:-3px 3px 0 auto;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s}.ckh-fav[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.ckh-fav>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.ckh-fav>.ckh-chips,.ckh-fav>.note{margin:0;padding:2px 0 12px}
+@media (max-width:1679px){.ckh-fav{width:290px}}@media (max-width:700px){.ckh-fav{width:100%;margin-top:6px}}
 .ckh-lay>.ckjobs{grid-area:job;min-width:0;margin:0}
 .ckh-lay.hasjob{grid-template-areas:"cal job rest" "cal tl rest";grid-template-rows:auto 1fr}
 @media (max-width:1679px){.ckh-lay.hasjob{grid-template-areas:"cal job" "cal rest" "cal tl";grid-template-rows:auto auto 1fr}}

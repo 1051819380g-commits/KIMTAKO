@@ -1255,7 +1255,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
       <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 이번 주 할 일, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
       <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
       <li>왼쪽 메뉴 <b>업무 찾기</b>를 누르면 행정·교무 보존상자가 나와요(휴대폰은 아래 <b>업무</b> 탭). 회계·계약 같은 문서철을 누르면 안에 든 업무가 모두 펼쳐져요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
-      <li><b>업무 시작하기</b>를 누르면 그 업무가 '진행 중'에 들어가요. 단계를 끝낼 때마다 체크하고, 메모와 예정일을 적어요.</li>
+      <li><b>업무 시작하기</b>를 누르면 <b>이번 달</b> 화면의 '하던 업무'에 단계별 업무 카드가 펼쳐져요. 카드를 달력으로 끌어 놓거나 날짜를 골라 넣어요. 업무 이름을 누르면 단계를 체크하고 메모를 적는 화면으로 가요.</li>
       <li>회의일·개교일 같은 <b>★ 중심 일정</b>을 넣으면 공고 7일 전 같은 앞뒤 기한이 자동으로 잡혀요.</li>
       <li><b>이번 달</b> 달력에서 지난달·다음 달로 넘겨 보고, 일정을 끌어 날짜를 옮기고, 달력 밖으로 끌면 빼요. '+ 일정 추가'로 내 일정도 넣을 수 있어요.</li>
       <li>단계 안의 <b>기안문 예시</b>는 고쳐 쓰고 복사해 업무관리시스템에 붙여 넣어요. 계약 단계에는 <b>계약방법 찾기</b>가 있어요.</li>
@@ -1446,7 +1446,8 @@ function ckCount(cs){ var t=CKBY[cs.t]; return {n:t?t.steps.length:0, d:Object.k
 function ckStart(tid,name){
   var t=CKBY[tid]; if(!t) return;
   var cs={id:"c"+Date.now().toString(36),t:tid,name:(name||"").trim()||t.title,at:ckToday(),d:{},m:{},end:""};
-  CK.cases.unshift(cs); CK.cur=cs.id; CK.mode="flow"; ckSave(); ckRender(); show("chk"); window.scrollTo(0,0);
+  CK.cases.unshift(cs); CK.cur=cs.id; CK.mode="home"; ckHome.pour=cs.id; ckSave(); ckRender(); show("chk"); window.scrollTo(0,0);
+  var jb=document.querySelector(".ckjobs"); if(jb&&window.innerWidth<1100) jb.scrollIntoView({block:"start"});   /* 한 줄 배치에서는 상자가 달력 아래에 있다 */
 }
 /* 원문(업무흐름도 단위업무, 나뉜 조각 모두)을 토글 안 카드로 — 다른 탭으로 넘어가지 않는다. 펼칠 때 그린다 */
 function ckOrig(t,label){
@@ -2215,7 +2216,7 @@ function ckHome(){
   /* 월간 달력을 이 화면 안에 그대로(달 넘기기·내 일정 추가·끌어 옮기기·진행 업무 예정일) — 12-14 사용자 요청으로 합침 */
   var lay=el("div","ckh-lay"), lcol=el("div","ckh-main"), mb=el("section","ckh-mon"); lcol.appendChild(mb); lay.appendChild(lcol); w.appendChild(lay);
   try{ if(!localStorage.getItem("kbg.montour")) localStorage.setItem("kbg.montour","1"); }catch(e){}   /* 첫 화면에서 달력 사용법이 저절로 뜨지 않게(달력 줄 '사용법'으로 볼 수 있음) */
-  ckMon.box=mb; ckMon();
+  ckHome.jobs=[]; ckMon.box=mb; ckMon();
   var wc=el("div","ckh-wk"), rc=el("div","ckh-r");   /* 12-15: 달력 | 이번 주 | 도구 칸, 오른쪽 업무 찾기 상자 */
   function box(h,sub,fill,act){ var s=el("section","ckh-box"), hh=el("h3",null,h); if(sub) hh.appendChild(el("small",null,sub)); if(act) hh.appendChild(act); s.appendChild(hh); fill(s); return s; }
   var wkEnd=new Date(today.getTime()+6*864e5);
@@ -2225,10 +2226,10 @@ function ckHome(){
     week.forEach(function(u){ var r=ckCalRow(u.x,lab(u)); if(dd(u.t)<=2) r.classList.add("ckh-hot"); s.appendChild(r); }); },all));
   var restBox=box("업무 찾기","문서철을 눌러 보세요",function(s){ s.classList.add("ckbxm"); CKGROUPS.forEach(function(G){ var x=ckBox(G,"",function(c){ CK.ix=c; ckIdxGo(G[0]); }); if(x) s.appendChild(x); }); }); restBox.classList.add("ckh-rest");
   /* 하던 업무 */
-  var cs=(CK.cases||[]).filter(function(c){ var n=ckCount(c); return CKBY[c.t]&&n.d<n.n; });
-  if(cs.length) rc.appendChild(box("하던 업무",null,function(s){ cs.slice(0,5).forEach(function(c){ var n=ckCount(c), b=el("button","ckh-case"); b.type="button";
+  var cs=(CK.cases||[]).filter(function(c){ var n=ckCount(c); return CKBY[c.t]&&!c.end&&n.d<n.n; });
+  if(cs.length) rc.appendChild(box("하던 업무",null,function(s){ s.classList.add("ckjobs"); cs.slice(0,5).forEach(function(c,ci){ var n=ckCount(c), b=el("button","ckh-case"); b.type="button";
     b.appendChild(el("b",null,c.name||CKBY[c.t].title)); var bar=el("span","ckh-bar"), f=el("i"); f.style.width=Math.round(n.d/n.n*100)+"%"; bar.appendChild(f); b.appendChild(bar); b.appendChild(el("small",null,n.d+"/"+n.n+"단계"));
-    b.onclick=function(){ CK.mode="flow"; CK.cur=c.id; CK.pv=c.t; ckSave(); ckRender(); window.scrollTo(0,0); }; s.appendChild(b); }); }));
+    b.onclick=function(){ CK.mode="flow"; CK.cur=c.id; CK.pv=c.t; ckSave(); ckRender(); window.scrollTo(0,0); }; s.appendChild(b); s.appendChild(ckJobs(c,c.co!=null?c.co:ci===0)); }); ckHome.pour=""; }));
   /* 도구 */
   var T=[], tm=document.getElementById("TKMETA"); try{ T=JSON.parse(tm.textContent).tools; }catch(e){}
   if(!tm&&!ckHome.re){ ckHome.re=1; setTimeout(function(){ if(CK.mode==="home") ckHome(); },400); }
@@ -2243,6 +2244,7 @@ function ckHome(){
   /* 12-15: 달력 | 자주 찾는 업무·하던 업무·이번 주 할 일·바로 쓰는 도구 | 이번 달 남은 일 */
   var ord=["자주 찾는 업무","하던 업무","이번 주 할 일","바로 쓰는 도구"], rk=function(x){ var t=x.querySelector("h3").textContent; for(var i=0;i<ord.length;i++) if(t.indexOf(ord[i])===0) return i; return 9; };
   [].slice.call(wc.children).concat([].slice.call(rc.children)).sort(function(a,b){ return rk(a)-rk(b); }).forEach(function(x){ rc.appendChild(x); });
+  var jb=rc.querySelector(".ckjobs"); if(jb){ lay.classList.add("hasjob"); lay.appendChild(jb); }   /* 카드를 끌어 놓기 쉽게 달력 옆 맨 위 */
   lay.appendChild(rc); lay.appendChild(restBox); d.appendChild(w);
 }
 window.ckMode=function(){ return CK.mode; };
@@ -2913,8 +2915,28 @@ function ckDropDay(c,ds){
   c.ondragover=function(e){ if(!CKDRAG) return; e.preventDefault(); c.classList.add("over"); };
   c.ondragleave=function(){ c.classList.remove("over"); };
   c.ondrop=function(e){ e.preventDefault(); var o=CKDRAG; CKDRAG=null; if(!o) return;
-    if(o.pk) (CK.cpl=CK.cpl||{})[o.pk]=ds; else if(o.e) o.e.d=ds; else if(o.star){ o.cs.ab=ds; ckRelFree(o.cs,-1); } else { o.cs.p=o.cs.p||{}; o.cs.p[o.i]=ds; if(o.cs.n) delete o.cs.n[o.i]; ckRelFree(o.cs,o.i); }
-    ckSave(); ckMon(); }; }
+    ckPlace(o,ds); }; }
+function ckPlace(o,ds){
+  if(o.pk) (CK.cpl=CK.cpl||{})[o.pk]=ds; else if(o.e) o.e.d=ds; else if(o.star){ o.cs.ab=ds; ckRelFree(o.cs,-1); } else { o.cs.p=o.cs.p||{}; o.cs.p[o.i]=ds; if(o.cs.n) delete o.cs.n[o.i]; ckRelFree(o.cs,o.i); }
+  ckSave(); ckMon(); }
+/* 하던 업무의 단계 카드: 안 끝난 단계마다 한 장. 끌어서 날짜 칸에 놓거나 카드에서 날짜를 고른다 */
+function ckJobL(cs){ var t=CKBY[cs.t], L=[]; if(t.rel&&t.rel.a<0) L.push({cs:cs,i:0,t:"★ "+t.rel.A,star:1});
+  t.steps.forEach(function(s,k){ if(!(cs.d||{})[k]) L.push({cs:cs,i:k,t:s.n}); }); return L; }
+function ckJobCard(o){
+  var p=o.star?(o.cs.ab?{d:o.cs.ab}:null):ckPlan(o.cs,o.i), day=p&&!p.mo?p.d:"", rel=CKBY[o.cs.t].rel;
+  var c=el("div","ckjc"+(day?" in":"")), b=el("button","ckjn",o.star?o.t:(rel&&rel.a===o.i?"★ ":"")+(o.i+1)+". "+o.t); b.type="button"; b.title="누르면 이 단계로 가요"; b.onclick=function(){ ckGoStep(o.cs,o.i); };
+  var i=el("input"); i.type="date"; i.value=day; i.setAttribute("aria-label",o.t+" 날짜");
+  i.onchange=function(){ if(i.value){ if(i.value>="2000"){ CK.mon=i.value.slice(0,7); ckPlace(o,i.value); } } else { ckUnplan(o); ckSave(); ckMon(); } };   /* 연도를 치는 중(0002년)에는 넣지 않는다 */
+  var f=el("div","ckjf"); f.appendChild(i); f.appendChild(el("small",null,!p?"":p.mo?ckPlanTxt(p):p.auto?"자동":"달력에 있음"));
+  c.appendChild(b); c.appendChild(f); ckDragable(c,o); return c; }
+function ckJobs(cs,open){
+  var L=ckJobL(cs), de=el("details","ckjobl"), w=el("div","ckjw"), pour=ckHome.pour===cs.id;
+  de.open=pour||open; de.appendChild(el("summary",null,"업무 카드 "+L.length+"장")); de.appendChild(el("p","note","달력 날짜 칸으로 끌어 놓거나 날짜를 골라요."));
+  L.forEach(function(o,k){ var c=ckJobCard(o); if(pour){ c.classList.add("pour"); c.style.animationDelay=Math.min(k*45,900)+"ms"; } w.appendChild(c); });
+  de.appendChild(w); de.addEventListener("toggle",function(){ if(de.open!==open){ open=cs.co=de.open; ckSave(); } });
+  /* 달력이 바뀌면 카드의 날짜도 다시. 지금 날짜를 고르는 카드는 그대로 둔다 */
+  ckHome.jobs.push(function(){ L.forEach(function(o,k){ var x=w.children[k]; if(!x.contains(document.activeElement)||document.activeElement.type!=="date") w.replaceChild(ckJobCard(o),x); else { var d2=o.star?o.cs.ab:(ckPlan(o.cs,o.i)||{}).d; x.classList.toggle("in",!!d2); x.querySelector("small").textContent=d2?"달력에 있음":""; } }); });
+  return de; }
 /* 질문하기 (AI): 길잡이 질문하기와 같은 과정 — 질문 정리(이어지는 질문) → 서버 ask(공·사립·신분 전달)·법령 law → 답변 → 근거가 모자라면 search·read로 다시 → 계산 검산.
    아래 함수·규칙은 길잡이에서 그대로 옮긴 것(길잡이를 고치면 ckbuild3.py로 다시 만든다) */
 var CKQA=(function(){
@@ -3533,7 +3555,7 @@ function ckMon(){
   d.appendChild(sum);
   function chip(o){ var b=el("button","ckme "+o.k+(o.auto?" auto":"")+(o.k==="cal"&&o.x?" ckcg c"+CKCATS.indexOf(o.x.cat):""));   /* 12-15 연간 일정에 분야 색 약하게 */ b.type="button";
     if(o.k!=="cal") b.appendChild(el("span","tag",{late:"지남",plan:o.star?"★":o.auto?"자동":"예정",done:"✓",my:"내 일정"}[o.k]));   /* 연간 일정은 회색 칩만으로 구분 */
-    b.appendChild(document.createTextNode(o.cs?o.cs.name+" · "+o.t:o.t));
+    b.appendChild(document.createTextNode(o.cs?o.t+" · "+o.cs.name:o.t));
     b.title=o.cs?(CKBY[o.cs.t].title+" › "+(o.i+1)+"단계 "+o.t+(o.rt?" (자동: "+o.rt+")":o.auto?" (연간 업무달력에서 자동으로 잡은 예정)":"")):o.x?(o.x.cat+" · "+(o.x.w||o.x.dl)+(o.pk?" · 끌어서 날짜 칸에 놓으면 그날로 정해지고, 달력 밖에 놓으면 다시 날짜 미정으로":"")):"";
     if(o.e){ b.title="누르면 내용을 고쳐요 · 끌어서 날짜를 옮기고, 달력 밖에 놓으면 지워요";
       b.onclick=function(){ var v=prompt("일정 내용 (비우면 지워요)",o.e.t); if(v===null) return; if(v.trim()) o.e.t=v.trim(); else CK.ev=CK.ev.filter(function(x){ return x!==o.e; }); ckSave(); ckMon(); }; }
@@ -3582,6 +3604,7 @@ function ckMon(){
     out.forEach(function(o){ var b=el("button","ckme plan"); b.type="button"; ckDragable(b,o); b.appendChild(el("span","tag","뺌")); b.appendChild(document.createTextNode(o.cs.name+" · "+(o.i+1)+"단계 "+o.t)); b.title="날짜 칸으로 끌어 놓으면 다시 달력에 들어가요"; b.onclick=function(){ ckGoStep(o.cs,o.i); }; ob.appendChild(b); });
     d.appendChild(ob); } }
   if(!CK.cases.length) d.appendChild(el("p","note","아직 시작한 업무가 없어요. 업무를 골라 '업무 시작하기'를 누르면 여기에 나와요."));
+  (ckHome.jobs||[]).forEach(function(f){ f(); });
 }
 /* ---------- 자동 예정일: 연간 업무달력(CKCAL)이 그 업무·단계에 이어 둔 날짜 일정 → 건 시작일 이후 처음 오는 날 ----------
    저장하지 않고 그때그때 계산한다(직접 넣은 예정일 cs.p가 있으면 그게 먼저). 달만 정해진 일정은 {mo:1} — 월간 달력 '이 달 중' 칸 */
@@ -3949,6 +3972,20 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckh-bar{display:block;height:5px;border-radius:3px;background:var(--surface-3);margin:7px 0 3px;overflow:hidden}
 .ckh-bar i{display:block;height:100%;background:var(--accent)}
 .ckh-case small{font-size:12px;color:var(--muted)}
+.ckjobs{scroll-margin-top:84px}
+.ckjobl{margin:6px 0 14px}.ckjobl>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent-ink);padding:4px 2px}
+.ckjobl>.note{font-size:12px;margin:2px 2px 6px}
+.ckjw{display:grid;gap:6px;max-height:460px;overflow-y:auto;padding:2px}
+.ckjc{border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);padding:7px 9px;cursor:grab}
+.ckjc:hover{border-color:var(--accent)}.ckjc.in{background:var(--accent-soft);border-color:var(--accent-line)}
+.ckjn{display:block;width:100%;text-align:left;font:inherit;font-size:13px;font-weight:600;line-height:1.4;color:var(--ink);background:none;border:0;padding:0;cursor:inherit}
+.ckjf{display:flex;align-items:center;gap:8px;margin-top:4px}.ckjf small{font-size:11.5px;color:var(--accent-ink)}
+.ckjf input{font:inherit;font-size:12px;padding:2px 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+@media (max-width:700px){.ckjf input{font-size:16px;padding:5px 6px}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ckjf input{color-scheme:dark}}:root[data-theme="dark"] .ckjf input{color-scheme:dark}
+.ckjc.pour{animation:ckjpour .28s ease-out backwards}
+@keyframes ckjpour{from{opacity:0;transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.ckjc.pour{animation:none}}
 .ckh-chips{display:flex;flex-wrap:wrap;gap:6px}
 .ckh-chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 11px;cursor:pointer}
 .ckh-chip:hover{border-color:var(--accent);color:var(--accent-ink)}
@@ -4256,6 +4293,10 @@ section.ckbo{margin-top:46px!important}
 .ckbxm .ckbf .pl{height:106px;width:calc(100% - 6px);max-width:32px}.ckbxm .ckbf .pl b{font-size:14px}.ckbxm .ckbf .pl.lg b{font-size:12px}
 .ckbxm .ckbxl{margin:-12px -9px 0;padding:9px 10px 10px}.ckbxm .ckbxl::before{right:49px;width:6px;height:6px;margin-top:-8px;box-shadow:24px 0 var(--bxo),-7px 8px 0 1px var(--ck),31px 8px 0 1px var(--ck)}.ckbxm .ckbxl::after{right:34px;width:11px;height:6px}.ckbxm .ckbxs{gap:7px;padding:5px 9px 6px}.ckbxm .ckbxs b{font-size:15px}.ckbxm .ckbxs span{font-size:11.5px}
 @media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
+.ckh-lay>.ckjobs{grid-area:job;min-width:0;margin:0}
+.ckh-lay.hasjob{grid-template-areas:"cal job rest" "cal tl rest";grid-template-rows:auto 1fr}
+@media (max-width:1679px){.ckh-lay.hasjob{grid-template-areas:"cal job" "cal rest" "cal tl";grid-template-rows:auto auto 1fr}}
+@media (max-width:1099px){.ckh-lay.hasjob{grid-template-areas:"cal" "job" "tl" "rest";grid-template-rows:none}}
 @media (prefers-reduced-motion:reduce){.ckbxf button.ckbf{transition:none}section.ckbo.ckcg{animation:none}}
 </style><!--/cknote-->
 </body>

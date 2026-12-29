@@ -1209,7 +1209,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
 <header>
   <div class="hdr">
     <div class="brand">
-      <h1>김주무관의 오답노트</h1>
+      <h1><button type="button" class="ckhomeb" title="이번 달 화면으로" onclick="ckGoHome();window.scrollTo(0,0)">김주무관의 오답노트</button></h1>
       <span class="sub">학교 업무 체크리스트</span>
     </div>
     <button type="button" class="ckhelpbtn" id="ckhelpbtn">사용법</button>
@@ -4009,7 +4009,9 @@ header .ckhelpbtn:hover{background:var(--surface-3);color:var(--ink)}
 .ckh-bar i{display:block;height:100%;background:var(--accent)}
 .ckh-case small{font-size:12px;color:var(--muted)}
 .ckjobs{scroll-margin-top:84px}
-.ckjobh{position:relative}.ckjobh .ckh-case{padding-right:40px}
+.ckjobh{position:relative}
+header .brand h1 button.ckhomeb,header .brand h1 button.ckhomeb:hover{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;margin:0;min-height:0;border-radius:0;box-shadow:none;cursor:pointer}header .brand h1 button.ckhomeb:hover{color:var(--accent-ink)}.ckhomeb:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:4px}
+.ckjobh .ckh-case{padding-right:40px}
 .ckjobx{position:absolute;top:5px;right:5px;width:32px;height:32px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
 .ckjobx svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .ckjobx:hover{background:var(--surface-3);color:var(--ink)}.ckjobx:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

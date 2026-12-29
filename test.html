@@ -1252,7 +1252,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
     <h2 id="ckhelpt">김주무관의 오답노트 사용법</h2>
     <p class="lead">학교 행정·교무 업무를 흐름도와 단계별 체크로 따라가는 도구예요.</p>
     <ol>
-      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 이번 주 할 일, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
+      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 업무 찾기 상자, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
       <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
       <li>왼쪽 메뉴 <b>업무 찾기</b>를 누르면 행정·교무 보존상자가 나와요(휴대폰은 아래 <b>업무</b> 탭). 회계·계약 같은 문서철을 누르면 안에 든 업무가 모두 펼쳐져요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
       <li><b>업무 시작하기</b>를 누르면 <b>이번 달</b> 화면의 '하던 업무'에 단계별 업무 카드가 펼쳐져요. 카드를 달력으로 끌어 놓거나 날짜를 골라 넣어요. 업무 이름을 누르면 단계를 체크하고 메모를 적는 화면으로 가요.</li>
@@ -2223,13 +2223,8 @@ function ckHome(){
   var lay=el("div","ckh-lay"), lcol=el("div","ckh-main"), mb=el("section","ckh-mon"); lcol.appendChild(mb); lay.appendChild(lcol); w.appendChild(lay);
   try{ if(!localStorage.getItem("kbg.montour")) localStorage.setItem("kbg.montour","1"); }catch(e){}   /* 첫 화면에서 달력 사용법이 저절로 뜨지 않게(달력 줄 '사용법'으로 볼 수 있음) */
   ckHome.jobs=[]; ckMon.box=mb; ckMon();
-  var wc=el("div","ckh-wk"), rc=el("div","ckh-r");   /* 12-15: 달력 | 이번 주 | 도구 칸, 오른쪽 업무 찾기 상자 */
+  var rc=el("div","ckh-r");
   function box(h,sub,fill,act){ var s=el("section","ckh-box"), hh=el("h3",null,h); if(sub) hh.appendChild(el("small",null,sub)); if(act) hh.appendChild(act); s.appendChild(hh); fill(s); return s; }
-  var wkEnd=new Date(today.getTime()+6*864e5);
-  var all=el("button","ckh-link","연간 달력"); all.type="button"; all.onclick=function(){ CK.mode="cal"; ckSave(); ckRender(); window.scrollTo(0,0); };
-  wc.appendChild(box("이번 주 할 일",(M)+"/"+D+" ~ "+(wkEnd.getMonth()+1)+"/"+wkEnd.getDate(),function(s){
-    if(!week.length) s.appendChild(el("p","note","이번 주에 날짜가 정해진 마감이 없어요."));
-    week.forEach(function(u){ var r=ckCalRow(u.x,lab(u)); if(dd(u.t)<=2) r.classList.add("ckh-hot"); s.appendChild(r); }); },all));
   var restBox=box("업무 찾기","문서철을 눌러 보세요",function(s){ s.classList.add("ckbxm"); CKGROUPS.forEach(function(G){ var x=ckBox(G,"",function(c){ CK.ix=c; ckIdxGo(G[0]); }); if(x) s.appendChild(x); }); });
   /* 하던 업무 */
   var cs=(CK.cases||[]).filter(function(c){ var n=ckCount(c); return CKBY[c.t]&&!c.end&&n.d<n.n; });
@@ -2250,8 +2245,6 @@ function ckHome(){
   rc.appendChild(box("자주 찾는 업무",null,function(s){
     if(!fv.length){ s.appendChild(el("p","note","업무 화면의 별 단추를 누르면 여기에 모여요.")); return; }
     var ch=el("div","ckh-chips"); fv.forEach(function(id){ var b=el("button","ckh-chip",CKBY[id].title); b.type="button"; b.onclick=function(){ CK.pv=id; CK.cur=""; CK.mode="flow"; ckSave(); ckRender(); window.scrollTo(0,0); }; ch.appendChild(b); }); s.appendChild(ch); }));
-  var ord=["자주 찾는 업무","하던 업무","이번 주 할 일"], rk=function(x){ var t=x.querySelector("h3").textContent; for(var i=0;i<ord.length;i++) if(t.indexOf(ord[i])===0) return i; return 9; };
-  [].slice.call(wc.children).concat([].slice.call(rc.children)).sort(function(a,b){ return rk(a)-rk(b); }).forEach(function(x){ rc.appendChild(x); });
   var jb=rc.querySelector(".ckjobs"); if(jb){ lay.classList.add("hasjob"); lay.appendChild(jb); }   /* 카드를 끌어 놓기 쉽게 달력 옆 맨 위 */
   lay.appendChild(rc); lay.appendChild(side); d.appendChild(w);
 }
@@ -4314,6 +4307,7 @@ section.ckbo{margin-top:46px!important}
 .cktbr:hover{transform:translateY(3px)}.cktbr:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.cktbr{transition:none}}
 @media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
+@media (min-width:1680px){.ckh-lay:not(.hasjob){grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
 .ckh-lay>.ckjobs{grid-area:job;min-width:0;margin:0}
 .ckh-lay.hasjob{grid-template-areas:"cal job rest" "cal tl rest";grid-template-rows:auto 1fr}
 @media (max-width:1679px){.ckh-lay.hasjob{grid-template-areas:"cal job" "cal rest" "cal tl";grid-template-rows:auto auto 1fr}}

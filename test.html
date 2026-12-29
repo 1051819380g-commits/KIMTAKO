@@ -2239,10 +2239,11 @@ function ckHome(){
   var pick=["pumui","yj","hb","ct"].map(function(k){ return T.filter(function(t){ return t.id===k; })[0]; }).filter(Boolean);
   T.forEach(function(t){ if(pick.length<4&&pick.indexOf(t)<0) pick.push(t); });
   var side=el("div","ckh-rest"); side.appendChild(restBox);
+  if(pick.length) pick.push({gian:1,name:"기안문 모음",sum:"기안문 예시를 찾아 고쳐 쓰고 복사해요."});   /* 도구 앱은 아니지만 공구함에 같이 */
   if(pick.length) rc.appendChild(box("바로 쓰는 도구","서랍을 눌러 보세요",function(s){ s.classList.add("ckbxm"); var x=el("div","cktb"); x.innerHTML=CKTBTOP;
     var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,"공구함")); st.appendChild(el("span",null,"도구 "+pick.length+"개")); lip.appendChild(st); x.appendChild(lip);
     var dr=el("div","cktbd"); pick.forEach(function(t){ var b=el("button","cktbr"); b.type="button"; b.appendChild(el("b",null,t.name)); if(t.sum) b.title=t.sum;
-      b.onclick=function(){ if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); }));
+      b.onclick=function(){ if(t.gian){ CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); } else if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); }));
   var fv=(CK.fav||[]).filter(function(id){ return CKBY[id]; });
   var fd=el("details","ckh-fav"), fs=el("summary",null,"자주 찾는 업무"); fs.appendChild(el("small",null,fv.length+"개")); fd.appendChild(fs);   /* 머리줄 오른쪽 아코디언. 아래를 밀지 않고 겹쳐 열리므로 늘 닫힌 채 시작하고, 바깥을 누르거나 Esc로 닫힌다 */
   hd.appendChild(fd);

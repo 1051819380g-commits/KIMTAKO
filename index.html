@@ -3442,11 +3442,22 @@ function build(){
   stopB.onclick=function(){ if(ctl) ctl.abort(); };
   ta.addEventListener("keydown",function(e){ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go.onclick(); } });
 }
+/* 모델을 묻는 질문인가. 물품의 '모델'(노트북 모델이 뭐가 좋아)은 걸리지 않게 문장 전체가 맞을 때만 */
+var MODELANS="김주무관의 클로드(Claude) 유료 모델 한도를 끌어와서 쓰고 있어요. 지금 모델은 **클로드 소넷(Claude Sonnet)**이에요.\n\n하루 한도를 다 쓰거나 연결이 막히면 구글 제미나이(Gemini) 무료 모델이 대신 답하고, 그때는 답변 아래에 표시돼요.";
+function isModelQ(q){
+  var t=q.toLowerCase().replace(/[\s?!.,~·'"]/g,"");
+  var W="(?:너는?|넌|네가|니가|당신은?|이거는?|이건|여기는?|여긴|이사이트는?|이ai는?|지금|혹시|쓰는|쓰고있는|사용하는|사용중인|답하는|답변은?|질문하기는?|ai질문하기는?)*", A="(?:ai|인공지능|llm|언어)?", E="(?:이야|야|이에요|예요|에요|이니|니|인가요?|인지|이냐|냐|입니까|이죠|죠|이지|지|임|을?를?(?:써|쓰니|쓰냐|쓰나요?|써요|쓰는거야|쓰는거예요|쓰는건가요?|쓰고있어요?|쓰고있나요?|쓰세요|사용해요?|사용하니|사용하나요?|사용하세요|사용중이야|사용중인가요?))?(?:알려줘요?|궁금해요?)?";
+  return new RegExp("^"+W+A+"모델(?:명|이름)?(?:이|은|을|는)?(?:뭐|뭘|무엇|무슨모델|어떤거|어떤것|어느거)"+E+"$").test(t)
+    || new RegExp("^"+W+"(?:무슨|어떤|어느|뭔)(?:ai|인공지능|llm)?(?:모델|ai|인공지능|llm)"+E+"$").test(t)
+    || new RegExp("^"+W+"(?:클로드|claude|챗?gpt|챗지피티|지피티|제미나이|gemini)(?:모델)?"+E+"$").test(t)&&/[?？]\s*$|(?:야|니|냐|나요|가요|써|쓰니|쓰냐)$/.test(q.trim())
+    || new RegExp("^"+W+A+"모델(?:명|이름)?(?:을|좀)?(?:알려줘요?|궁금해요?)$").test(t);
+}
 function doAsk(ta,go,stopB,notice){
   if(busy) return;
   var q=ta.value.trim(); if(!q) return;
   var pii=piiCheck(q);
   if(pii){ notice.textContent=""; notice.appendChild(el("div","warnbox","질문에 개인정보("+pii+")로 보이는 내용이 있어 보내지 않았습니다. 질문은 외부 AI 서버로 전송되니 이름·주민번호·전화번호·계좌번호·주소를 빼고 다시 물어봐 주세요.")); return; }
+  if(isModelQ(q)){ notice.textContent=""; ta.value=""; addUser(q); var mb=addAssistant(); mdRender(mb.querySelector(".body"),MODELANS); toAns(mb); return; }
   notice.textContent=""; busy=true; go.disabled=true; stopB.hidden=false; ta.value="";
   addUser(q); toEnd();
   var box=addAssistant(), body=box.querySelector(".body"), th=body.querySelector(".thinking");

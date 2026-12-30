@@ -543,6 +543,29 @@ body.ckasking .cktopbtn{bottom:196px}
 .ckqa .msg.u{align-self:flex-end;max-width:80%;background:var(--accent-soft);color:var(--accent-ink);border:1px solid var(--accent-line);white-space:pre-wrap}
 .ckqa .msg.a{background:var(--surface);border:1px solid var(--line)}
 .ckqa .who{font-size:12px;color:var(--muted);margin-bottom:4px}
+/* 공구함 캐릭터: 넓은 화면은 왼쪽 여백, 좁은 화면은 말풍선 머리에 작게 */
+.ckqa .msg.a{position:relative}.ckqbotc svg{display:block;width:100%;overflow:visible}
+.ckqbot{position:absolute;right:100%;top:0;bottom:-84px;width:264px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.ckqbotc{position:sticky;bottom:78px;width:172px}
+.ckqbotc::before,.ckqbotc::after{content:"";position:absolute;top:34px;right:-47px;border:solid transparent;border-width:9px 17px 9px 0;border-right-color:var(--line-strong)}
+.ckqbotc::after{right:-48.5px;border-right-color:var(--surface)}
+.ckqbotc .ey{transform-box:fill-box;transform-origin:center;animation:ckbblink 4.5s infinite}
+.ckqbotc .mo{transform-box:fill-box;transform-origin:center;opacity:0;animation:ckbtalk .26s 9 alternate}.ckqbotc .sm{animation:ckbhush 2.34s}
+.ckqbotc .ar{transform-origin:164px 118px;animation:ckbwave .39s 6 alternate}.ckqbotc .tl{transform-origin:55px 72px}.ckqbotc .tr{transform-origin:148px 72px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ckqbotc .lb{stroke:var(--tb)}}:root[data-theme="dark"] .ckqbotc .lb{stroke:var(--tb)}
+.msg.a:has(.thinking) .ckqbotc .ey{animation:ckblook 1.8s infinite alternate ease-in-out}
+.msg.a:has(.thinking) .ckqbotc .mo,.msg.a:has(.thinking) .ckqbotc .sm,.msg.a:has(.thinking) .ckqbotc .ar{animation:none}
+.msg.a:has(.thinking) .ckqbotc .tl{animation:ckbtool .5s infinite alternate ease-in-out}.msg.a:has(.thinking) .ckqbotc .tr{animation:ckbtool .5s -.25s infinite alternate-reverse ease-in-out}
+@keyframes ckbblink{0%,95%,100%{transform:none}97.5%{transform:scaleY(.1)}}
+@keyframes ckblook{from{transform:translate(-5px,-4px)}to{transform:translate(5px,-4px)}}
+@keyframes ckbtalk{from{opacity:1;transform:scaleY(.35)}to{opacity:1;transform:none}}
+@keyframes ckbhush{0%,99%{opacity:0}}
+@keyframes ckbwave{from{transform:none}to{transform:rotate(-16deg)}}
+@keyframes ckbtool{from{transform:rotate(-7deg)}to{transform:rotate(7deg) translateY(-4px)}}
+@media (min-width:901px){.ckqa .ckrel{max-height:max(150px,calc(100dvh - var(--hdr,0px) - 316px))}}
+@media (max-width:900px){.ckqbot{position:static;width:auto;float:left;margin:-4px 8px 2px -4px}.ckqbotc{position:static;width:44px}.ckqbotc::before,.ckqbotc::after{display:none}.ckqa .msg.a .who{line-height:36px;margin-bottom:6px}.ckqa .msg.a .body{clear:left}}
+@media (prefers-reduced-motion:reduce){.ckqbotc svg *{animation:none!important}}
+@media print{.ckqbot{display:none}}
 .ckqa .thinking{color:var(--muted)}.ckqa .thinking i{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:var(--accent);animation:ckqb 1s infinite alternate}
 .ckqa .thinking i:nth-child(2){animation-delay:.2s}.ckqa .thinking i:nth-child(3){animation-delay:.4s}@keyframes ckqb{from{opacity:.25}to{opacity:1}}
 .ckqa .md .mh{font-weight:700;margin:10px 0 4px}.ckqa .md .mli{padding-left:14px;text-indent:-12px;margin:2px 0}.ckqa .md .mli.l2{padding-left:30px}.ckqa .md .mgap{height:8px}
@@ -3119,7 +3142,8 @@ var RULES="당신은 경상남도 학교 행정실(공립·사립) 담당자의 
 "7-1. 업무추진비에 관한 질문은 (6) 업무추진비 규칙·해설집이 가장 최신 기준이므로 이를 최우선 근거로 삼고, 집행대상 직무활동은 [별표 1]·[별표 2]의 해당 호와 목을 그대로 인용하세요.\n"+
 "6-3. (12) 학교회계 묻고 답하기에 질문과 같은 상황의 문답이 있으면 그 답을 먼저 제시하고 분야와 문답 번호(예: 세출 Q8), 쪽을 밝히세요. 공립학교 기준 문답이므로 사립학교는 준용한다는 점을 필요할 때 한 줄 덧붙이고, 여비 금액이 (8)과 다르면 (8)을 따르세요.\n"+
 "7. 어떤 경비를 어느 비목에서 집행할 수 있는지 묻는 질문에는 「지방자치단체 세출예산 집행기준」의 해당 조항(장 › 목 › 세목 › 항목)을 우선 근거로 제시하세요. 다만 이 예규는 지방자치단체를 대상으로 한 것이므로, 학교회계 적용 범위는 소속 교육청 지침을 함께 확인해야 한다고 한 줄 덧붙이세요.\n"+
-"8. 최종 편성·집행은 교육청 지침과 학교운영위원회 심의를 따라야 한다는 점은 꼭 필요할 때만 한 줄로 덧붙이세요.";
+"8. 최종 편성·집행은 교육청 지침과 학교운영위원회 심의를 따라야 한다는 점은 꼭 필요할 때만 한 줄로 덧붙이세요.\n"+
+"9. 말투는 옆자리 동료가 알려 주듯 해요체(~해요, ~예요, 돼요/안 돼요)로 쓰세요. 말투만 바꾸고 결론·조건·예외·근거·금액은 그대로 다 쓰세요. 인사말·감탄사·이모지·자기소개는 넣지 말고, 법령·지침을 그대로 인용한 문장은 바꾸지 마세요.";
 
 var MORE_RULE="\n- 위 [자료]에 이 질문에 답할 내용이 전혀 없을 때만, 답하지 말고 첫 줄에 [추가 검색: 원문 용어 검색어 4~8낱말]만 써라. 일부라도 관련 내용이 있으면 그 자료로 답하라.";
 var KBG_MCP="https://macmini.tail2940ce.ts.net/mcp"; function mcpURL(){ return KBG_MCP; }
@@ -3382,8 +3406,21 @@ function sampleFn(input,opts){
 /* ---- 질문 화면: 길잡이 질문하기와 같은 흐름. 지침·법령 화면 없이, 자료는 모두 맥미니 서버(ask·search·read·law)에서 ---- */
 var root=null, thread, busy=false, ctl=null, turns=[], LASTASK="", LASTWHO={}, ROOM=28000;
 function addUser(t){ var d=el("div","msg u",t); thread.appendChild(d); return d; }
+/* 공구함 캐릭터는 하나뿐이고 가장 새 답변 옆으로 옮겨 다닌다. 말풍선 꼬리는 캐릭터에 붙어 있어 긴 답을 내려도 같이 따라온다.
+   생각하는 중·말하는 중 움직임은 CSS가 .thinking이 있는지 보고 정한다 */
+var BOT='<svg viewBox="0 0 200 184" aria-hidden="true"><g stroke="var(--bxo)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'
+  +'<g class="tl"><path d="M50 32h11v40H50z" fill="var(--bx)"/><path d="M36 13h29c8 0 12 4 14 11-5-2-10-2-14 0v8H36z" fill="var(--t1)"/></g>'
+  +'<g class="tr"><path d="M145 38h7v34h-7z" fill="var(--t1)"/><path d="M139 12c0-7 19-7 19 0v23c0 6-19 6-19 0z" fill="var(--t2)"/></g>'
+  +'<path d="M76 66V52c0-11 6-16 16-16h18c10 0 16 5 16 16v14h-10V54c0-5-2-8-8-8H94c-6 0-8 3-8 8v12z" fill="var(--tbi)"/>'
+  +'<path class="lb" d="M66 160v13H54M134 160v13h12" fill="none" stroke-width="6"/>'
+  +'<path class="al lb" d="M36 116c-13 3-20 11-19 23" fill="none" stroke-width="6"/><path class="ar lb" d="M164 118c13 0 20-8 24-20" fill="none" stroke-width="6"/>'
+  +'<path d="M36 84h128v62c0 10-6 16-16 16H52c-10 0-16-6-16-16z" fill="var(--tb)"/><rect x="28" y="62" width="144" height="25" rx="9" fill="var(--tb)"/><rect x="89" y="77" width="22" height="17" rx="4" fill="var(--t2)"/></g>'
+  +'<g fill="var(--tbi)"><ellipse cx="62" cy="131" rx="9" ry="5.5"/><ellipse cx="146" cy="131" rx="9" ry="5.5"/></g>'
+  +'<g class="ey"><ellipse cx="80" cy="116" rx="5.5" ry="7.5" fill="var(--bxo)"/><ellipse cx="128" cy="116" rx="5.5" ry="7.5" fill="var(--bxo)"/><circle cx="82" cy="113" r="2" fill="#fff"/><circle cx="130" cy="113" r="2" fill="#fff"/></g>'
+  +'<path class="sm" d="M94 129q10 10 20 0" fill="none" stroke="var(--bxo)" stroke-width="4" stroke-linecap="round"/><ellipse class="mo" cx="104" cy="134" rx="8" ry="7" fill="var(--bxo)"/></svg>', bot=null;
+function botTo(d){ if(!bot){ bot=el("div","ckqbot"); var b=el("div","ckqbotc"); b.innerHTML=BOT; bot.appendChild(b); } d.insertBefore(bot,d.firstChild); }
 function addAssistant(){
-  var d=el("div","msg a"); d.appendChild(el("div","who","답변"));
+  var d=el("div","msg a"); d.appendChild(el("div","who","공구함")); botTo(d);
   var b=el("div","body"), th=el("span","thinking"); th.appendChild(el("i")); th.appendChild(el("i")); th.appendChild(el("i"));
   th.appendChild(document.createTextNode(" 질문을 살펴보는 중")); b.appendChild(th); d.appendChild(b); thread.appendChild(d);
   toEnd(); return d;
@@ -3440,8 +3477,8 @@ function build(){
   rel.body.appendChild(el("p","note","질문하면 관련된 체크리스트 업무가 여기에 나와요. 누르면 그 업무 흐름도로 가요."));
   var main=el("div","ckqmain"); root.appendChild(rel); root.appendChild(main);
   thread=el("div","thread"); main.appendChild(thread);
-  var st=el("div","msg a"); st.appendChild(el("div","who","시작하기"));
-  st.appendChild(el("div","body","회계·계약·급여·인사·학운위·행정·교무 업무를 편하게 물어보세요. 경남교육청 업무 자료와 법령에서 근거를 찾아 답하고, 답변 아래 '근거 자료'에 찾은 자료가 나옵니다. 공립·사립, 신분(교원·지방공무원·공무직)을 같이 적으면 더 정확해요."));
+  var st=el("div","msg a"); st.appendChild(el("div","who","공구함")); botTo(st);
+  st.appendChild(el("div","body","안녕하세요, 공구함이에요! 회계·계약·급여·인사·학운위·행정·교무 업무를 편하게 물어보세요. 경남교육청 업무 자료와 법령에서 근거를 찾아 답하고, 답변 아래 '근거 자료'에 찾은 자료가 나옵니다. 공립·사립, 신분(교원·지방공무원·공무직)을 같이 적으면 더 정확해요."));
   thread.appendChild(st);
   var box=el("div","askbox"), ta=el("textarea"), row=el("div","askrow"), stopB=el("button","btn ghost","중지"), go=el("button","btn","질문하기");
   ta.placeholder="예) 학생 동아리 간식비는 어느 비목으로 편성하나요?"; ta.setAttribute("aria-label","질문"); stopB.type=go.type="button"; stopB.hidden=true;
@@ -3537,7 +3574,7 @@ function doAsk(ta,go,stopB,notice){
     bar.appendChild(cp); box.appendChild(bar); box.appendChild(det); toAns(box);
     relShow(askQ,mc&&mc.text,PICK);
   }).catch(function(e){
-    if(e&&(e.name==="AbortError"||(ctl&&ctl.signal.aborted))){ box.remove(); return; }
+    if(e&&(e.name==="AbortError"||(ctl&&ctl.signal.aborted))){ box.remove(); var pa=thread.querySelectorAll(".msg.a"); if(pa.length) botTo(pa[pa.length-1]); return; }
     body.textContent="";
     var msg=e&&e.code==="limit"?"오늘 이 인터넷 주소(같은 학교 등)에서 쓸 수 있는 경남 자료 조회(하루 300번)를 다 써서 자료를 찾지 못했습니다. 한국 시간 자정에 다시 열립니다.":errCopy(e&&e.code);
     body.appendChild(el("div","warnbox",msg));

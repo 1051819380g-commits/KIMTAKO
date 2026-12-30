@@ -1276,7 +1276,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
     <h2 id="ckhelpt">김주무관의 오답노트 사용법</h2>
     <p class="lead">학교 행정·교무 업무를 흐름도와 단계별 체크로 따라가는 도구예요.</p>
     <ol>
-      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 업무 찾기 상자, 바로 쓰는 도구를 봐요. 일정을 누르면 그 업무로 가요.</li>
+      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 업무 찾기 상자, 오답노트 질문 칸, 공구함(뚜껑을 누르면 여닫혀요)을 봐요. 일정을 누르면 그 업무로 가요.</li>
       <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
       <li>왼쪽 메뉴 <b>업무 찾기</b>를 누르면 행정·교무 보존상자가 나오고, 메뉴에도 회계·계약 같은 분야가 세로로 펼쳐져요(휴대폰은 아래 <b>업무</b> 탭). 회계·계약 같은 문서철을 누르면 안에 든 업무가 모두 펼쳐져요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
       <li><b>업무 시작하기</b>를 누르면 <b>이번 달</b> 화면의 '하던 업무'에 단계별 업무 카드가 펼쳐져요. 카드를 달력으로 끌어 놓거나 날짜를 골라 넣어요. 업무 이름을 누르면 단계를 체크하고 메모를 적는 화면으로 가요. 오른쪽 위 <b>×</b>를 누르면 닫히고, 체크·메모는 남아서 닫은 업무에서 다시 열 수 있어요.</li>
@@ -2244,6 +2244,16 @@ function ckHomeDates(L,Y,M){   /* M월에 날짜가 잡히는 일정 [{x,t}] */
   return out;
 }
 /* 공구함 위로 삐죽 나온 망치·드라이버·렌치와 손잡이 */
+var BOT='<svg viewBox="0 0 240 290" aria-hidden="true"><g stroke="var(--bxo)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'
+  +'<g class="pc"><g transform="rotate(14 176 60)"><path d="M166 16h20v60h-20z" fill="var(--tb)"/><path d="M166 16v-7c0-7 20-7 20 0v7z" fill="var(--ck)"/><path d="M166 16h20v8h-20z" fill="var(--t1)"/><path d="M176 26v40" fill="none"/></g></g>'
+  +'<path d="M206 92h22c4 0 6 2 6 6v16c0 4-2 6-6 6h-22z" fill="var(--t2)"/><path d="M206 128h22c4 0 6 2 6 6v16c0 4-2 6-6 6h-22z" fill="var(--tb)"/>'
+  +'<rect x="34" y="50" width="184" height="234" rx="13" fill="var(--pl)"/><path d="M50 278h154" fill="none" stroke-width="2"/>'
+  +'<rect x="24" y="42" width="184" height="230" rx="13" fill="var(--qnote)"/><path d="M52 42H37c-8 0-13 5-13 13v204c0 8 5 13 13 13h15z" fill="var(--qnotei)"/>'
+  +[66,100,134,168,202,236].map(function(y){ return '<circle cx="39" cy="'+(y+5)+'" r="4" fill="var(--bxo)" stroke="none"/><rect x="10" y="'+y+'" width="30" height="10" rx="5" fill="var(--t1)"/>'; }).join("")
+  +'<rect class="lb" x="70" y="62" width="120" height="46" rx="12" fill="var(--pl)" stroke="none"/></g>'
+  +'<text class="lb" x="130" y="93" text-anchor="middle" font-size="24" font-weight="800" fill="var(--pk)">오답노트</text>'
+  +'<g class="fc"><g fill="var(--ck)"><circle cx="92" cy="168" r="10"/><circle cx="168" cy="168" r="10"/></g><g class="ey" fill="var(--bxo)"><circle cx="107" cy="150" r="7.5"/><circle cx="153" cy="150" r="7.5"/></g><path class="mo" d="M117 160h26c0 18-26 18-26 0z" fill="var(--bxo)"/></g>'
+  +'<g class="lb" fill="none" stroke="var(--qnoter)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M86 212l22 24M108 212l-22 24"/><circle cx="168" cy="224" r="14"/></g><path class="lb" d="M124 224h16m-6-6 6 6-6 6" fill="none" stroke="var(--bxo)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var CKTBTOP='<svg class="cktbt" viewBox="0 0 240 70" aria-hidden="true"><g stroke="var(--bxo)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">'
   +'<g transform="rotate(-9 46 70)"><path d="M41 28h10v50H41z" fill="var(--bx)"/><path d="M28 12h27c7 0 11 4 13 10-5-2-9-2-13 0v6H28z" fill="var(--t1)"/></g>'
   +'<path d="M84 70V48c0-13 8-20 20-20h32c12 0 20 7 20 20v22h-11V50c0-7-4-11-11-11h-28c-7 0-11 4-11 11v20z" fill="var(--tb)"/>'
@@ -2295,10 +2305,22 @@ function ckHome(){
   T.forEach(function(t){ if(pick.length<4&&pick.indexOf(t)<0) pick.push(t); });
   var side=el("div","ckh-rest"); side.appendChild(restBox);
   if(pick.length) pick.push({gian:1,name:"기안문 모음",sum:"기안문 예시를 찾아 고쳐 쓰고 복사해요."});   /* 도구 앱은 아니지만 공구함에 같이 */
-  if(pick.length) rc.appendChild(box("바로 쓰는 도구","서랍을 눌러 보세요",function(s){ s.classList.add("ckbxm"); var x=el("div","cktb"); x.innerHTML=CKTBTOP;
-    var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,"공구함")); st.appendChild(el("span",null,"도구 "+pick.length+"개")); lip.appendChild(st); x.appendChild(lip);
+  /* 오답노트에게 바로 묻기: 질문하기 화면으로 옮겨 그대로 보낸다 */
+  rc.appendChild(box("질문하기","근거를 찾아 답해요",function(s){ s.classList.add("ckaskh");
+    var t=el("div","ckaskt"), n=el("div","ckaskn"); n.innerHTML=BOT; t.appendChild(n); t.appendChild(el("p",null,"업무하다 막히면 저한테 물어보세요!")); s.appendChild(t);
+    var ta=el("textarea"), go=el("button","btn","질문하기"); ta.rows=2; ta.placeholder="예) 학생 동아리 간식비는 어느 비목인가요?"; ta.setAttribute("aria-label","오답노트에게 질문"); ta.value=ckHome.q||""; go.type="button";
+    ta.oninput=function(){ ckHome.q=ta.value; };
+    go.onclick=function(){ var q=ta.value.trim(); if(!q){ ta.focus(); return; } ckHome.q=""; CK.mode="ask"; ckSave(); ckRender(); window.scrollTo(0,0);
+      var a=document.querySelector(".ckqa .askbox textarea"), b=a&&a.parentNode.querySelector(".btn:not(.ghost)"); if(!a) return; a.value=q; if(b.disabled) a.focus(); else b.click(); };   /* 앞 답을 아직 쓰는 중이면 글만 옮겨 둔다 */
+    ta.onkeydown=function(e){ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go.onclick(); } };
+    s.appendChild(ta); s.appendChild(go); }));
+  var tbx=el("button","cktbx"); tbx.type="button";
+  if(pick.length) rc.appendChild(box("바로 쓰는 도구",null,function(s){ s.classList.add("ckbxm"); var x=el("div","cktb"); x.innerHTML=CKTBTOP;
+    var set=function(){ x.classList.toggle("shut",!!CK.tbShut); tbx.textContent=CK.tbShut?"열기":"닫기"; tbx.setAttribute("aria-expanded",String(!CK.tbShut)); tbx.setAttribute("aria-label","공구함 "+tbx.textContent); };
+    tbx.onclick=function(){ CK.tbShut=!CK.tbShut; ckSave(); set(); }; set();
+    var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,"공구함")); st.appendChild(el("span",null,"도구 "+pick.length+"개")); lip.appendChild(st); lip.title="누르면 공구함을 여닫아요"; lip.onclick=tbx.onclick; x.appendChild(lip);
     var dr=el("div","cktbd"); pick.forEach(function(t){ var b=el("button","cktbr"); b.type="button"; b.appendChild(el("b",null,t.name)); if(t.sum) b.title=t.sum;
-      b.onclick=function(){ if(t.gian){ CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); } else if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); }));
+      b.onclick=function(){ if(t.gian){ CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); } else if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); },tbx));
   var fv=(CK.fav||[]).filter(function(id){ return CKBY[id]; });
   var fd=el("details","ckh-fav"), fs=el("summary",null,"자주 찾는 업무"); fs.appendChild(el("small",null,fv.length+"개")); fd.appendChild(fs);   /* 머리줄 오른쪽 아코디언. 아래를 밀지 않고 겹쳐 열리므로 늘 닫힌 채 시작하고, 바깥을 누르거나 Esc로 닫힌다 */
   hd.appendChild(fd);
@@ -3409,16 +3431,7 @@ var root=null, thread, busy=false, ctl=null, turns=[], LASTASK="", LASTWHO={}, R
 function addUser(t){ var d=el("div","msg u",t); thread.appendChild(d); return d; }
 /* 오답노트 캐릭터는 하나뿐이고 가장 새 답변 옆으로 옮겨 다닌다. 긴 답을 내리면 꼬리와 함께 따라온다. 그림체·얼굴은 공구함과 같다.
    생각하는 중·말하는 중 움직임은 CSS가 .thinking이 있는지 보고 정한다 */
-var BOT='<svg viewBox="0 0 240 290" aria-hidden="true"><g stroke="var(--bxo)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'
-  +'<g class="pc"><g transform="rotate(14 176 60)"><path d="M166 16h20v60h-20z" fill="var(--tb)"/><path d="M166 16v-7c0-7 20-7 20 0v7z" fill="var(--ck)"/><path d="M166 16h20v8h-20z" fill="var(--t1)"/><path d="M176 26v40" fill="none"/></g></g>'
-  +'<path d="M206 92h22c4 0 6 2 6 6v16c0 4-2 6-6 6h-22z" fill="var(--t2)"/><path d="M206 128h22c4 0 6 2 6 6v16c0 4-2 6-6 6h-22z" fill="var(--tb)"/>'
-  +'<rect x="34" y="50" width="184" height="234" rx="13" fill="var(--pl)"/><path d="M50 278h154" fill="none" stroke-width="2"/>'
-  +'<rect x="24" y="42" width="184" height="230" rx="13" fill="var(--qnote)"/><path d="M52 42H37c-8 0-13 5-13 13v204c0 8 5 13 13 13h15z" fill="var(--qnotei)"/>'
-  +[66,100,134,168,202,236].map(function(y){ return '<circle cx="39" cy="'+(y+5)+'" r="4" fill="var(--bxo)" stroke="none"/><rect x="10" y="'+y+'" width="30" height="10" rx="5" fill="var(--t1)"/>'; }).join("")
-  +'<rect class="lb" x="70" y="62" width="120" height="46" rx="12" fill="var(--pl)" stroke="none"/></g>'
-  +'<text class="lb" x="130" y="93" text-anchor="middle" font-size="24" font-weight="800" fill="var(--pk)">오답노트</text>'
-  +'<g class="fc"><g fill="var(--ck)"><circle cx="92" cy="168" r="10"/><circle cx="168" cy="168" r="10"/></g><g class="ey" fill="var(--bxo)"><circle cx="107" cy="150" r="7.5"/><circle cx="153" cy="150" r="7.5"/></g><path class="mo" d="M117 160h26c0 18-26 18-26 0z" fill="var(--bxo)"/></g>'
-  +'<g class="lb" fill="none" stroke="var(--qnoter)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M86 212l22 24M108 212l-22 24"/><circle cx="168" cy="224" r="14"/></g><path class="lb" d="M124 224h16m-6-6 6 6-6 6" fill="none" stroke="var(--bxo)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>', bot=null;
+var bot=null;
 function botTo(d){ if(!bot){ bot=el("div","ckqbot"); bot.appendChild(el("i","ckqtail")); var b=el("div","ckqbotc"); b.innerHTML=BOT; bot.appendChild(b); } d.insertBefore(bot,d.firstChild); }
 function addAssistant(){
   var d=el("div","msg a"); d.appendChild(el("div","who","오답노트")); botTo(d);
@@ -4410,7 +4423,17 @@ section.ckbo{margin-top:46px!important}
 .cktbr b{display:inline-block;padding:3px 10px 4px;border-radius:8px;background:var(--pl);font-size:14px;font-weight:800;line-height:1.3}
 .cktbr::after{content:"";position:absolute;right:12px;top:50%;width:18px;height:7px;margin-top:-5px;border:2.5px solid var(--bxo);border-radius:6px;background:var(--t1)}
 .cktbr:hover{transform:translateY(3px)}.cktbr:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-@media (prefers-reduced-motion:reduce){.cktbr{transition:none}}
+/* 공구함 여닫기: 닫으면 공구가 뚜껑 속으로 들어가고 손잡이만 남는다 */
+.ckh-box h3:has(.cktbx){align-items:center}.cktbx{margin-left:auto;align-self:center;min-height:32px;padding:4px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;cursor:pointer}.cktbx:hover{color:var(--ink)}.cktbx:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.cktb .ckbxl{cursor:pointer}.cktbt>g>g{transition:translate .28s ease}.cktb.shut .cktbt>g>g{translate:0 72px}.cktb.shut .cktbd{display:none}.ckbxm .cktb.shut .ckbxl{border-radius:14px}
+/* 이번 달 화면의 오답노트 질문 칸 */
+.ckaskt{display:flex;align-items:center;gap:16px;margin:2px 0 12px}.ckaskn{--ck:#FFB3A3;flex:none;width:92px}.ckaskn svg{display:block;width:100%;overflow:visible}
+.ckaskt p{position:relative;margin:0;padding:10px 12px;font-size:14.5px;line-height:1.5;word-break:keep-all;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}
+.ckaskt p::before,.ckaskt p::after{content:"";position:absolute;top:50%;left:-13px;margin-top:-7px;border:solid transparent;border-width:7px 13px 7px 0;border-right-color:var(--line-strong)}.ckaskt p::after{left:-11.5px;border-right-color:var(--surface)}
+.ckaskn .ey{transform-box:fill-box;transform-origin:center;animation:ckbblink 4.5s infinite}
+.ckaskh textarea{display:block;width:100%;box-sizing:border-box;min-height:64px;padding:9px 11px;font:inherit;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;resize:vertical}.ckaskh textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ckaskh .btn{width:100%;margin-top:8px;min-height:42px}
+@media (prefers-reduced-motion:reduce){.cktbr,.cktbt>g>g{transition:none}.ckaskn .ey{animation:none}}
 @media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
 .ckh-fav{position:relative;z-index:30;box-sizing:border-box;width:330px;max-width:100%;margin-left:auto;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:0 14px}
 .ckh-fav>summary{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:15px;font-weight:800;cursor:pointer;list-style:none}.ckh-fav>summary::-webkit-details-marker{display:none}

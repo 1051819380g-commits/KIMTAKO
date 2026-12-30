@@ -1276,7 +1276,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
     <h2 id="ckhelpt">김주무관의 오답노트 사용법</h2>
     <p class="lead">학교 행정·교무 업무를 흐름도와 단계별 체크로 따라가는 도구예요.</p>
     <ol>
-      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 업무 찾기 상자, 오답노트 질문 칸, 공구함(뚜껑을 누르면 여닫혀요)을 봐요. 일정을 누르면 그 업무로 가요.</li>
+      <li>처음 화면 <b>이번 달</b>에서 달력(진행 중인 업무 예정일·연간 일정·내 일정)과 업무 찾기 상자를 봐요. 컴퓨터에서는 맨 위 오답노트 질문 칸과 공구함(뚜껑을 누르면 여닫혀요)도 보여요. 일정을 누르면 그 업무로 가요.</li>
       <li><b>연간 달력</b>에서 한 해 일정과 30일 안 마감을 봐요. 분야 단추로 보고 싶은 것만 켜고 꺼요.</li>
       <li>왼쪽 메뉴 <b>업무 찾기</b>를 누르면 행정·교무 보존상자가 나오고, 메뉴에도 회계·계약 같은 분야가 세로로 펼쳐져요(휴대폰은 아래 <b>업무</b> 탭). 회계·계약 같은 문서철을 누르면 안에 든 업무가 모두 펼쳐져요. 메뉴 맨 위 <b>검색</b>으로 바로 찾아도 돼요. 업무를 고르면 흐름도와 단계 설명·원문이 나와요.</li>
       <li><b>업무 시작하기</b>를 누르면 <b>이번 달</b> 화면의 '하던 업무'에 단계별 업무 카드가 펼쳐져요. 카드를 달력으로 끌어 놓거나 날짜를 골라 넣어요. 업무 이름을 누르면 단계를 체크하고 메모를 적는 화면으로 가요. 오른쪽 위 <b>×</b>를 누르면 닫히고, 체크·메모는 남아서 닫은 업무에서 다시 열 수 있어요.</li>
@@ -2274,6 +2274,15 @@ function ckHome(){
   var w=el("div","ckh");
   var hd=el("div","ckh-hd"); hd.appendChild(el("h2",null,M+"월 "+D+"일 "+"일월화수목금토"[now.getDay()]+"요일"));
   var sm=el("p",null); sm.appendChild(document.createTextNode("이번 주 마감 ")); sm.appendChild(el("b",null,week.length+"건")); sm.appendChild(document.createTextNode(", 이번 달 남은 일 "+(rest.length+loose.length)+"건")); hd.appendChild(sm); w.appendChild(hd);
+  /* 머리줄: 날짜(아래에 마감 건수) | 오답노트와 입력 창 | 자주 찾는 업무. 보내면 질문하기 화면으로 옮겨 그대로 묻는다 */
+  var hl=el("div","ckh-hl"); hl.appendChild(hd.firstChild); hl.appendChild(sm); hd.appendChild(hl);
+  (function(){ var s=el("div","ckaskh"), n=el("div","ckaskn"), t=el("div","ckaskt"), ta=el("input"), go=el("button","btn","질문하기"); n.innerHTML=BOT; go.type="button";
+    ta.type="text"; ta.placeholder=matchMedia("(min-width:1100px) and (max-width:1279px)").matches?"막히면 물어보세요!":"업무하다 막히면 저한테 물어보세요!"; ta.setAttribute("aria-label","오답노트에게 질문"); ta.autocomplete="off"; ta.value=ckHome.q||"";
+    ta.oninput=function(){ ckHome.q=ta.value; }; n.onclick=function(){ ta.focus(); };
+    go.onclick=function(){ var q=ta.value.trim(); if(!q){ ta.focus(); return; } ckHome.q=""; CK.mode="ask"; ckSave(); ckRender(); window.scrollTo(0,0);
+      var a=document.querySelector(".ckqa .askbox textarea"), b=a&&a.parentNode.querySelector(".btn:not(.ghost)"); if(!a) return; a.value=q; if(b.disabled) a.focus(); else b.click(); };   /* 앞 답을 아직 쓰는 중이면 글만 옮겨 둔다 */
+    ta.onkeydown=function(e){ if(e.key==="Enter"&&!e.isComposing){ e.preventDefault(); go.onclick(); } };
+    t.appendChild(ta); t.appendChild(go); s.appendChild(n); s.appendChild(t); hd.appendChild(s); })();
   /* 월간 달력을 이 화면 안에 그대로(달 넘기기·내 일정 추가·끌어 옮기기·진행 업무 예정일) — 12-14 사용자 요청으로 합침 */
   var lay=el("div","ckh-lay"), lcol=el("div","ckh-main"), mb=el("section","ckh-mon"); lcol.appendChild(mb); lay.appendChild(lcol); w.appendChild(lay);
   try{ if(!localStorage.getItem("kbg.montour")) localStorage.setItem("kbg.montour","1"); }catch(e){}   /* 첫 화면에서 달력 사용법이 저절로 뜨지 않게(달력 줄 '사용법'으로 볼 수 있음) */
@@ -2305,15 +2314,6 @@ function ckHome(){
   T.forEach(function(t){ if(pick.length<4&&pick.indexOf(t)<0) pick.push(t); });
   var side=el("div","ckh-rest"); side.appendChild(restBox);
   if(pick.length) pick.push({gian:1,name:"기안문 모음",sum:"기안문 예시를 찾아 고쳐 쓰고 복사해요."});   /* 도구 앱은 아니지만 공구함에 같이 */
-  /* 오답노트에게 바로 묻기: 질문하기 화면으로 옮겨 그대로 보낸다 */
-  rc.appendChild(box("질문하기","근거를 찾아 답해요",function(s){ s.classList.add("ckaskh");
-    var t=el("div","ckaskt"), n=el("div","ckaskn"); n.innerHTML=BOT; t.appendChild(n); t.appendChild(el("p",null,"업무하다 막히면 저한테 물어보세요!")); s.appendChild(t);
-    var ta=el("textarea"), go=el("button","btn","질문하기"); ta.rows=2; ta.placeholder="예) 학생 동아리 간식비는 어느 비목인가요?"; ta.setAttribute("aria-label","오답노트에게 질문"); ta.value=ckHome.q||""; go.type="button";
-    ta.oninput=function(){ ckHome.q=ta.value; };
-    go.onclick=function(){ var q=ta.value.trim(); if(!q){ ta.focus(); return; } ckHome.q=""; CK.mode="ask"; ckSave(); ckRender(); window.scrollTo(0,0);
-      var a=document.querySelector(".ckqa .askbox textarea"), b=a&&a.parentNode.querySelector(".btn:not(.ghost)"); if(!a) return; a.value=q; if(b.disabled) a.focus(); else b.click(); };   /* 앞 답을 아직 쓰는 중이면 글만 옮겨 둔다 */
-    ta.onkeydown=function(e){ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); go.onclick(); } };
-    s.appendChild(ta); s.appendChild(go); }));
   var tbx=el("button","cktbx"); tbx.type="button";
   if(pick.length) rc.appendChild(box("바로 쓰는 도구",null,function(s){ s.classList.add("ckbxm"); var x=el("div","cktb"); x.innerHTML=CKTBTOP;
     var set=function(){ x.classList.toggle("shut",!!CK.tbShut); tbx.textContent=CK.tbShut?"열기":"닫기"; tbx.setAttribute("aria-expanded",String(!CK.tbShut)); tbx.setAttribute("aria-label","공구함 "+tbx.textContent); };
@@ -4434,13 +4434,16 @@ section.ckbo{margin-top:46px!important}
 .cktb.snap .cktbd::before{animation:ckbsnap .26s ease-out}@keyframes ckbsnap{from{transform:translateY(-9px) scale(1.15);opacity:0}60%{transform:translateY(2px)}to{transform:none;opacity:1}}
 .cktb.shut .cktbd{position:relative;height:66px;box-sizing:border-box;cursor:pointer}   /* 닫아도 본체 한 칸은 남고, 뚜껑과 걸쇠로 잠긴 모양 */
 .cktb.shut:not(.mv) .cktbd::before{content:"";position:absolute;z-index:3;left:50%;top:-15px;width:30px;height:30px;margin-left:-15px;box-sizing:border-box;border:2.5px solid var(--bxo);border-radius:7px;background:radial-gradient(circle at 50% 62%,var(--bxo) 3px,transparent 3.5px) var(--t2)}
-/* 이번 달 화면의 오답노트 질문 칸 */
-.ckaskt{display:flex;align-items:center;gap:16px;margin:2px 0 12px}.ckaskn{--ck:#FFB3A3;flex:none;width:92px}.ckaskn svg{display:block;width:100%;overflow:visible}
-.ckaskt p{position:relative;margin:0;padding:10px 12px;font-size:14.5px;line-height:1.5;word-break:keep-all;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}
-.ckaskt p::before,.ckaskt p::after{content:"";position:absolute;top:50%;left:-13px;margin-top:-7px;border:solid transparent;border-width:7px 13px 7px 0;border-right-color:var(--line-strong)}.ckaskt p::after{left:-11.5px;border-right-color:var(--surface)}
+/* 이번 달 화면 머리줄의 오답노트 질문 칸. 작아서 글자·채점 표시는 빼고 얼굴만 크게 */
+.ckh-hd{align-items:center;gap:12px 20px;margin-bottom:6px}.ckh-hl{flex:none;max-width:100%}.ckh-hl p{margin-top:3px}
+.ckaskh{flex:1 1 280px;min-width:0;max-width:760px;display:flex;align-items:center;gap:17px}
+.ckaskn{--ck:#FFB3A3;flex:none;width:56px;margin:-8px 0 -4px;cursor:pointer}.ckaskn svg{display:block;width:100%;overflow:visible}.ckaskn .lb{display:none}.ckaskn .fc{transform:translate(-80px,-90px) scale(1.6)}
 .ckaskn .ey{transform-box:fill-box;transform-origin:center;animation:ckbblink 4.5s infinite}
-.ckaskh textarea{display:block;width:100%;box-sizing:border-box;min-height:64px;padding:9px 11px;font:inherit;font-size:14.5px;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;resize:vertical}.ckaskh textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.ckaskh .btn{width:100%;margin-top:8px;min-height:42px}
+.ckaskt{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:5px 5px 5px 14px;border:1.5px solid var(--line-strong);border-radius:13px;background:var(--surface)}.ckaskt:focus-within{border-color:var(--accent)}
+.ckaskt::before,.ckaskt::after{content:"";position:absolute;top:50%;left:-13px;margin-top:-7px;border:solid transparent;border-width:7px 13px 7px 0;border-right-color:var(--line-strong)}.ckaskt:focus-within::before{border-right-color:var(--accent)}.ckaskt::after{left:-10.5px;border-right-color:var(--surface)}
+.ckaskt input{flex:1;min-width:0;height:38px;padding:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--ink);text-overflow:ellipsis}.ckaskt .btn{flex:none;min-height:38px;padding:0 14px;white-space:nowrap}
+@media (min-width:1100px) and (max-width:1279px){.ckh-hd .ckh-fav{width:190px}}   /* 좁아도 한 줄에 */
+@media (max-width:700px){.ckaskh,.ckh section:has(>.cktb),.ckh section:has(>*>.cktb){display:none}}   /* 휴대폰은 아래 메뉴의 질문·도구를 쓴다(사용자 요청) */
 @media (prefers-reduced-motion:reduce){.cktbr,.cktbt>g>g{transition:none}.ckaskn .ey{animation:none}}
 @media (min-width:1100px) and (max-width:1679px){.ckh-lay{grid-template-areas:"cal rest" "cal tl";grid-template-rows:auto 1fr}}
 .ckh-fav{position:relative;z-index:30;box-sizing:border-box;width:330px;max-width:100%;margin-left:auto;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);padding:0 14px}

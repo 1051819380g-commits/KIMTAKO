@@ -3189,7 +3189,7 @@ var RULES="당신은 경상남도 학교 행정실(공립·사립) 담당자의 
 "8. 최종 편성·집행은 교육청 지침과 학교운영위원회 심의를 따라야 한다는 점은 꼭 필요할 때만 한 줄로 덧붙이세요.\n"+
 "9. 말투는 옆자리 동료가 알려 주듯 해요체(~해요, ~예요, 돼요/안 돼요)로 쓰세요. 말투만 바꾸고 결론·조건·예외·근거·금액은 그대로 다 쓰세요. 인사말·감탄사·이모지·자기소개는 넣지 말고, 법령·지침을 그대로 인용한 문장은 바꾸지 마세요.";
 
-var MORE_RULE="\n- 답을 쓰기 전에 위 [자료]가 질문에 맞는지 먼저 보라. 아래 중 하나면 답하지 말고 첫 줄에 [추가 검색: 원문 용어 검색어 4~8낱말]만 써라. ① 답할 내용이 없다. ② 자료의 대상(공립·사립, 교원·지방공무원·공무직)이나 상황이 질문과 달라 그대로 쓰면 틀린다. ③ 결론을 정하는 핵심 기준·금액·기한·예외가 자료에 없어 '확인하지 못했다'고 쓰게 된다. 결론을 자료로 낼 수 있으면 작은 빠짐은 찾지 말고 바로 답하라. 검색어에는 지금 자료에 없는 바로 그 내용을 쓴다.";
+var MORE_RULE="\n- 위 [자료]에 이 질문에 답할 내용이 전혀 없을 때만, 답하지 말고 첫 줄에 [추가 검색: 원문 용어 검색어 4~8낱말]만 써라. 일부라도 관련 내용이 있으면 그 자료로 답하라.";
 var KBG_MCP="https://macmini.tail2940ce.ts.net/mcp"; function mcpURL(){ return KBG_MCP; }
 function mcpCall(tool,args,signal){
   var url=mcpURL(); if(!url) return Promise.reject(new Error("no mcp"));
@@ -3246,21 +3246,9 @@ function mcpMore(more,mcTxt,who,signal){
     return out;
   });
 }
-/* 질문을 행정 용어 검색어로 바꾼다(제미나이 lite). 막히거나 4초가 넘으면 빈 글 — 검색어 없이 예전처럼 찾는다. 소넷 한도는 쓰지 않는다 */
-var KWASK="너는 경상남도교육청 학교 행정 자료(지침·편람·법령·업무 노트)를 찾는 검색어를 고른다. 아래 [질문]을 그 문서들에 쓰이는 공식 용어 3~8개로 바꿔 쉼표로 이어 한 줄로만 써라.\n"+
-  "- 일상말은 공식 용어로 바꾼다. 예: 끝전 → 원 미만 끝수 절사 / 학교차 타고 시외 출장 → 관외출장, 공용차량, 일비, 여비\n"+
-  "- 질문의 핵심 업무 이름과 물은 것(기한·한도·대상 등)을 넣는다. 질문에 없는 공립·사립·신분, 금액, 날짜, 답은 쓰지 않는다. 설명은 쓰지 않는다.\n\n[질문]\n";
-function kwOf(q,signal){
-  var ac=new AbortController(), t=setTimeout(function(){ ac.abort(); },4000);
-  if(signal) signal.addEventListener("abort",function(){ ac.abort(); });
-  return viaGem([{role:"user",content:KWASK+q}],ac.signal).then(function(r){ clearTimeout(t);
-    var l=String(r.text||"").split("\n").map(function(x){ return x.trim(); }).filter(Boolean)[0]||"";
-    var w=l.replace(/^(검색어|답)\s*[:：]\s*/,"").split(/\s*[,，、\/]\s*/).map(function(x){ return x.replace(/["'“”‘’\[\]*.]/g,"").trim(); }).filter(function(x){ return /[가-힣]/.test(x)&&x.length>=2&&x.length<=20; });
-    return w.slice(0,8).join(" ").slice(0,150); }).catch(function(){ clearTimeout(t); return ""; });
-}
-function mcpAsk(q,signal,who,kw){
+function mcpAsk(q,signal,who){
   if(!mcpURL()) return Promise.resolve(null);
-  return mcpCall("ask",mcpOpt(kw?{question:q,keywords:kw}:{question:q},who),signal).then(function(txt){
+  return mcpCall("ask",mcpOpt({question:q},who),signal).then(function(txt){
     var nohit=/맞는 자료가 없습니다|낱말을 넣어 주세요/.test(txt), refs=[], seen={};
     txt.replace(/^(?:=== |- )\[(c\d+)\] (.+?)(?: · \[[^\]]*\])?$/gm,function(_,cid,t){ t=t.replace(/\s*·\s*없는 낱말:.*$/,"").replace(/(\s*·\s*\[[^\]]*\])+$/,""); var doc=t.replace(/^📌 /,"").split(" › ")[0];
       if(!seen[t]&&!/^📌/.test(t)){ seen[t]=1; refs.push({t:t,doc:doc,parts:[doc],s:50,go:function(){ refPop(t,mcpCall("read",{id:cid}).then(function(x){ return x.replace(/^\(다음 조각[^)\n]*\)\s*$/gm,"").replace(/\[[cd]\d+\]\s*/g,""); }).then(tidyText),"",mdRender); }}); } return _; });
@@ -3574,7 +3562,7 @@ function doAsk(ta,go,stopB,notice){
   standaloneQ(q,prevQ,ctl.signal).then(function(aq){
     askQ=LASTASK=aq;   /* 서버 ask에 보낼 질문(이어지는 질문이면 앞 질문 주제어를 넣은 한 문장) */
     say("자료와 법령에서 근거를 찾는 중");
-    return Promise.all([lawLive(q,"",1).catch(function(){ return null; }),kwOf(askQ,ctl.signal).then(function(kw){ return mcpAsk(askQ,ctl.signal,who,kw); })]);
+    return Promise.all([lawLive(q,"",1).catch(function(){ return null; }),mcpAsk(askQ,ctl.signal,who)]);
   }).then(function(two){
     var lw=two[0]; mc=two[1];
     if(mc&&!mc.nohit&&mc.text){ ctx="[경남 자료 — 📌는 원문을 정리한 노트, 수치는 원문·법령으로 확인]\n"+mc.text.slice(0,ROOM-(lw?lw.text.length:0))+"\n\n"; refs=mc.refs; }

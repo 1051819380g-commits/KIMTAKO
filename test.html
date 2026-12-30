@@ -4436,7 +4436,8 @@ section.ckbo{margin-top:46px!important}
 .cktb.shut:not(.mv) .cktbd::before{content:"";position:absolute;z-index:3;left:50%;top:-15px;width:30px;height:30px;margin-left:-15px;box-sizing:border-box;border:2.5px solid var(--bxo);border-radius:7px;background:radial-gradient(circle at 50% 62%,var(--bxo) 3px,transparent 3.5px) var(--t2)}
 /* 이번 달 화면 머리줄의 오답노트 질문 칸. 작아서 글자·채점 표시는 빼고 얼굴만 크게 */
 .ckh-hd{align-items:center;gap:12px 20px;margin-bottom:6px}.ckh-hl{flex:none;max-width:100%}.ckh-hl p{margin-top:3px}
-.ckaskh{flex:1 1 280px;min-width:0;max-width:760px;display:flex;align-items:center;gap:17px}
+@media (min-width:1100px){.ckh-hd .ckh-fav{margin-left:0}}
+.ckaskh{flex:1 1 280px;min-width:0;max-width:760px;margin-left:auto;display:flex;align-items:center;gap:17px}
 .ckaskn{--ck:#FFB3A3;flex:none;width:56px;margin:-8px 0 -4px;cursor:pointer}.ckaskn svg{display:block;width:100%;overflow:visible}.ckaskn .lb{display:none}.ckaskn .fc{transform:translate(-80px,-90px) scale(1.6)}
 .ckaskn .ey{transform-box:fill-box;transform-origin:center;animation:ckbblink 4.5s infinite}
 .ckaskt{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:5px 5px 5px 14px;border:1.5px solid var(--line-strong);border-radius:13px;background:var(--surface)}.ckaskt:focus-within{border-color:var(--accent)}

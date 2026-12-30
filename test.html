@@ -2320,7 +2320,7 @@ function ckHome(){
     tbx.onclick=function(){ CK.tbShut=!CK.tbShut; ckSave(); set(); }; set();
     var lip=el("div","ckbxl"), st=el("div","ckbxs"); st.appendChild(el("b",null,"공구함")); st.appendChild(el("span",null,"도구 "+pick.length+"개")); lip.appendChild(st); lip.title="누르면 공구함을 여닫아요"; lip.onclick=tbx.onclick; x.appendChild(lip);
     var dr=el("div","cktbd"); pick.forEach(function(t){ var b=el("button","cktbr"); b.type="button"; b.appendChild(el("b",null,t.name)); if(t.sum) b.title=t.sum;
-      b.onclick=function(){ if(t.gian){ CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); } else if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); },tbx));
+      b.onclick=function(){ if(t.gian){ CKGS.open=-1; CK.mode="gian"; ckSave(); ckRender(); window.scrollTo(0,0); } else if(window.ckOpenTool) window.ckOpenTool(t.id); }; dr.appendChild(b); }); x.appendChild(dr); s.appendChild(x); dr.onclick=function(){ if(CK.tbShut) tbx.onclick(); }; },tbx));
   var fv=(CK.fav||[]).filter(function(id){ return CKBY[id]; });
   var fd=el("details","ckh-fav"), fs=el("summary",null,"자주 찾는 업무"); fs.appendChild(el("small",null,fv.length+"개")); fd.appendChild(fs);   /* 머리줄 오른쪽 아코디언. 아래를 밀지 않고 겹쳐 열리므로 늘 닫힌 채 시작하고, 바깥을 누르거나 Esc로 닫힌다 */
   hd.appendChild(fd);
@@ -4423,9 +4423,11 @@ section.ckbo{margin-top:46px!important}
 .cktbr b{display:inline-block;padding:3px 10px 4px;border-radius:8px;background:var(--pl);font-size:14px;font-weight:800;line-height:1.3}
 .cktbr::after{content:"";position:absolute;right:12px;top:50%;width:18px;height:7px;margin-top:-5px;border:2.5px solid var(--bxo);border-radius:6px;background:var(--t1)}
 .cktbr:hover{transform:translateY(3px)}.cktbr:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-/* 공구함 여닫기: 닫으면 공구가 뚜껑 속으로 들어가고 손잡이만 남는다 */
+/* 공구함 여닫기: 닫으면 공구가 뚜껑 속으로 들어가고 뚜껑과 본체 두 칸만 남는다 */
 .ckh-box h3:has(.cktbx){align-items:center}.cktbx{margin-left:auto;align-self:center;min-height:32px;padding:4px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;cursor:pointer}.cktbx:hover{color:var(--ink)}.cktbx:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-.cktb .ckbxl{cursor:pointer}.cktbt>g>g{transition:translate .28s ease}.cktb.shut .cktbt>g>g{translate:0 72px}.cktb.shut .cktbd{display:none}.ckbxm .cktb.shut .ckbxl{border-radius:14px}
+.cktb .ckbxl{cursor:pointer}.cktbt>g>g{transition:translate .28s ease}.cktb.shut .cktbt>g>g{translate:0 72px}.cktb.shut .cktbr{display:none}
+.cktb.shut .cktbd{position:relative;height:66px;box-sizing:border-box;cursor:pointer}   /* 닫아도 본체 한 칸은 남고, 뚜껑과 걸쇠로 잠긴 모양 */
+.cktb.shut .cktbd::before{content:"";position:absolute;z-index:3;left:50%;top:-15px;width:30px;height:30px;margin-left:-15px;box-sizing:border-box;border:2.5px solid var(--bxo);border-radius:7px;background:radial-gradient(circle at 50% 62%,var(--bxo) 3px,transparent 3.5px) var(--t2)}
 /* 이번 달 화면의 오답노트 질문 칸 */
 .ckaskt{display:flex;align-items:center;gap:16px;margin:2px 0 12px}.ckaskn{--ck:#FFB3A3;flex:none;width:92px}.ckaskn svg{display:block;width:100%;overflow:visible}
 .ckaskt p{position:relative;margin:0;padding:10px 12px;font-size:14.5px;line-height:1.5;word-break:keep-all;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}

@@ -1242,6 +1242,7 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
       <span class="sub">학교 업무 체크리스트</span>
     </div>
     <button type="button" class="ckhelpbtn" id="ckhelpbtn">사용법</button>
+    <button type="button" class="ckhelpbtn" id="ckaibtn">내 AI에 연결하기</button>
     <div class="ckfavwrap"><button type="button" class="ckhelpbtn ckfavopen" id="ckfavopen" aria-haspopup="true" aria-expanded="false"><svg class="ckstar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.4l-5 2.65.95-5.6L3.9 9.5l5.6-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>자주 찾는 업무</button><div class="ckfavpop" id="ckfav" hidden></div></div>
   </div>
   <div class="navwrap"><div id="ckcats" class="ckcats"></div></div>
@@ -1294,22 +1295,71 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:26px 0 18px}
       <li>끝난 업무는 <b>엑셀로 받기</b>로 기록을 남겨요.</li>
       <li>궁금한 건 <b>질문하기</b>에 물어보면 경남교육청 업무 자료를 찾아 AI가 답해요.</li>
     </ol>
-    <details style="margin-top:12px"><summary><b>ChatGPT에서 연결하는 방법</b> (같은 자료를 ChatGPT에서 찾아 쓰기)</summary>
-    <p class="lead" style="margin-top:8px">ChatGPT <b>웹</b>에서만 됩니다(휴대폰 앱에서는 연결 안 됨). OpenAI 도움말 기준으로 <b>Business·Enterprise·Edu</b> 요금제에서 쓸 수 있고, Business는 워크스페이스 관리자·소유자만 추가할 수 있어요. <b>Pro</b>는 읽기·조회용으로 연결할 수 있어요. Plus·무료 요금제는 도움말에 안내가 없어요.</p>
-    <ol>
-      <li>ChatGPT 웹에서 <b>Plugins</b>로 가서 <b>+</b> 단추 → <b>Add custom MCP server</b>를 눌러요. (지금 화면에서는 개발자 모드를 먼저 켜지 않아도 돼요.)</li>
-      <li>이름(예: 경남 학교행정 자료)을 적고, <b>Connection</b>에 주소 <code>https://macmini.tail2940ce.ts.net/mcp</code> 를 넣어요.</li>
-      <li>인증 설정은 쓰지 않는 쪽으로 둬요(이 서버는 로그인 없이 열려요).</li>
-      <li>위험 안내를 읽고 <b>I understand and want to continue</b>에 체크한 뒤 <b>Create as a plugin</b>을 눌러 도구 목록을 확인해요.</li>
-      <li>새 대화에서 <b>@</b>를 입력해 이 플러그인을 고르고 질문해요.</li>
-    </ol>
-    <p class="lead">메뉴 이름은 OpenAI 도움말 「Connecting custom MCP servers in ChatGPT」 기준이며 바뀔 수 있어요. 질문에 학생·교직원 이름 같은 개인정보는 넣지 마세요.</p>
-    </details>
+    <p style="margin:12px 0 0"><button type="button" class="ckaigo" id="ckaigo">내 AI에 연결하기</button> <span class="lead">쓰던 Claude·ChatGPT에서 같은 자료를 찾아 쓰는 방법</span></p>
     <p class="lead" style="margin-top:12px">체크·메모·일정은 이 PC의 이 브라우저에만 저장돼요. 업무 참고용이니 실제 처리 전에 그해 공문과 원문을 꼭 확인하세요.</p>
     <p class="lead" style="margin-top:8px">궁금한 점이나 고칠 점은 <a href="https://open.kakao.com/o/sQp88MKh" target="_blank" rel="noopener">카카오톡 오픈채팅</a>으로 알려 주세요.</p>
   </div>
   <div class="hf"><button type="button" id="ckhelptour">튜토리얼 다시 보기</button><button type="button" id="ckhelpnews" style="margin-right:auto">업데이트 내역</button><button type="button" id="ckhelpno">앞으로 보지 않기</button><button type="button" class="pri" id="ckhelpok">닫기</button></div>
 </dialog>
+<style>
+#ckai{max-width:560px;width:calc(100% - 32px);border:0;border-radius:14px;padding:0;color:var(--ink);background:var(--surface);box-shadow:0 20px 50px rgba(0,0,0,.3)}#ckai::backdrop{background:rgba(15,23,42,.45)}
+#ckai .hb{padding:20px 22px 14px;max-height:72vh;overflow:auto;font-size:14px;line-height:1.65}#ckai h2{margin:0 0 4px;font-size:18px}#ckai h3{margin:18px 0 6px;font-size:14.5px}#ckai p{margin:0 0 8px}#ckai .lead{color:var(--muted);font-size:13px}
+#ckai ol,#ckai ul{margin:6px 0 4px;padding-left:20px}#ckai li{margin:0 0 6px}
+#ckai details{border:1px solid var(--line);border-radius:10px;padding:0 14px;margin:0 0 8px}#ckai details[open]{padding-bottom:10px}#ckai summary{cursor:pointer;padding:10px 0;font-weight:700}#ckai summary small{font-weight:400;color:var(--muted);margin-left:4px}
+.ckaic{display:flex;gap:8px;align-items:center;border:1px solid var(--line-strong);border-radius:10px;padding:8px 8px 8px 12px;margin:0 0 6px}.ckaic span{flex:1;min-width:0;overflow-wrap:anywhere;user-select:all}
+.ckaic button,.ckaigo,#ckai .hf button{font:inherit;font-size:13.5px;min-height:36px;padding:6px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);white-space:nowrap;flex:none}
+#ckai .hf{display:flex;justify-content:flex-end;padding:12px 22px 18px;border-top:1px solid var(--line)}.ckaigo,#ckai .hf .pri,.ckaic button{background:var(--accent,#2563eb);border-color:var(--accent,#2563eb);color:#fff}
+@media (min-width:1100px){#ckcats .ckv2foot #ckaibtn{flex:1 1 100%}}@media (max-width:1099px){#ckaibtn{display:none}}   /* 좁은 화면 머리글은 자리가 없어 사용법 창에서 연다 */
+</style>
+<dialog id="ckai" aria-labelledby="ckait">
+  <div class="hb">
+    <h2 id="ckait">내 AI에 연결하기</h2>
+    <p>쓰던 Claude나 ChatGPT에 아래 주소를 한 번 넣어 두면, 그 AI가 오답노트와 같은 <b>경남 학교행정 자료</b>를 찾아보고 답해요. 가입이나 비밀번호는 필요 없어요.</p>
+    <h3>1. 주소 복사</h3>
+    <div class="ckaic"><span>https://macmini.tail2940ce.ts.net/mcp</span><button type="button">복사</button></div>
+    <h3>2. 쓰는 AI에 넣기</h3>
+    <details name="ckai" open><summary>Claude <small>무료 요금제도 돼요(커넥터 1개까지)</small></summary>
+      <ol>
+        <li>PC에서 <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Claude 커넥터 화면</a>을 열어요.</li>
+        <li><b>+ Add</b> → <b>Add custom connector</b>를 누르고, 복사한 주소를 붙여 넣은 뒤 <b>Continue</b>를 눌러요.</li>
+        <li>이름은 <b>경남 학교행정 자료</b>로 적고, 로그인 방식(Sign-in method)은 <b>No sign-in</b>을 골라 <b>Add</b>를 눌러요.</li>
+        <li>대화창 왼쪽 아래 <b>+</b> → <b>Connectors</b>에서 켜져 있는지 봐요.</li>
+      </ol>
+      <p class="lead">Team·Enterprise 요금제는 관리자가 먼저 추가해야 해요.</p></details>
+    <details name="ckai"><summary>ChatGPT <small>Business·Enterprise·Edu, PC 웹에서만</small></summary>
+      <ol>
+        <li><a href="https://chatgpt.com/plugins" target="_blank" rel="noopener">ChatGPT Plugins 화면</a>에서 <b>+</b> → <b>Add custom MCP server</b>를 눌러요.</li>
+        <li>이름은 <b>경남 학교행정 자료</b>로 적고, <b>Connection</b>에 복사한 주소를 붙여 넣어요.</li>
+        <li>인증은 <b>No authentication</b>을 골라요.</li>
+        <li>위험 안내를 읽고 <b>I understand and want to continue</b>에 체크한 뒤 <b>Create as a plugin</b>을 눌러요.</li>
+        <li>새 대화에서 <b>@</b>를 입력해 이 플러그인을 고르고 질문해요.</li>
+      </ol>
+      <p class="lead">무료·Plus·Pro 요금제는 공식 도움말에 안내가 없어서, 메뉴가 안 보일 수 있어요.</p></details>
+    <h3>3. 자료부터 찾아보게 하기</h3>
+    <p>연결만 해 두면 AI가 자료를 안 찾고 답할 때가 있어요. 아래 글을 복사해 AI 설정의 개인 맞춤 지침 칸에 붙여 넣거나, 대화 첫머리에 보내세요.</p>
+    <div class="ckaic"><span>학교 행정 업무 질문이면 내가 따로 말하지 않아도, 일반 지식이나 웹 검색으로 답하기 전에 "경남 학교행정 자료" 커넥터의 ask 도구를 먼저 써 줘. keywords에는 질문을 행정 문서 공식 용어 3~8개로 바꿔 넣어 줘. 금액·기한·조문은 커넥터 결과에 있는 것만 쓰고, 근거 문서 이름을 밝혀 줘. 자료에서 못 찾으면 지어내지 말고 못 찾았다고 말해 줘.</span><button type="button">복사</button></div>
+    <h3>4. 시험해 보기</h3>
+    <div class="ckaic"><span>수의계약할 때 견적을 2명 이상한테 받아야 하는 금액이 얼마야?</span><button type="button">복사</button></div>
+    <p>답에 근거 문서 이름이 나오면 연결된 거예요.</p>
+    <h3>알아 두세요</h3>
+    <ul>
+      <li>질문에 학생·교직원 이름, 학교명, 연락처는 넣지 마세요. AI가 자료를 찾으려고 보낸 질문은 개인정보를 가린 뒤 90일 동안 보관해요. <a href="https://macmini.tail2940ce.ts.net/privacy" target="_blank" rel="noopener">질문 기록 안내</a></li>
+      <li>자료 찾기는 접속 주소마다 하루 300번까지예요. 여럿이 같은 주소로 접속하면 횟수를 함께 써요.</li>
+      <li>답은 업무 참고용이에요. 처리하기 전에 그해 공문과 원문을 꼭 확인하세요.</li>
+      <li>메뉴 이름은 2026년 12월 공식 도움말 기준이라, 화면에서는 한글로 나오거나 바뀌었을 수 있어요.</li>
+    </ul>
+  </div>
+  <div class="hf"><button type="button" class="pri" id="ckaiok">닫기</button></div>
+</dialog>
+<script>/* 내 AI에 연결하기: 여는 단추 둘(왼쪽 메뉴, 사용법 창), 복사 단추 */
+(function(){ var d=document.getElementById("ckai"), h=document.getElementById("ckhelp"); if(!d||!d.showModal) return;
+  function open(){ if(h.open) h.close(); d.showModal(); d.querySelector(".hb").scrollTop=0; }
+  document.getElementById("ckaibtn").onclick=open; document.getElementById("ckaigo").onclick=open;
+  document.getElementById("ckaiok").onclick=function(){ d.close(); };
+  d.querySelectorAll(".ckaic button").forEach(function(b){ b.onclick=function(){ var t=b.previousElementSibling;
+    function ok(){ b.textContent="복사했어요"; setTimeout(function(){ b.textContent="복사"; },1500); }
+    function sel(){ getSelection().selectAllChildren(t); try{ if(document.execCommand("copy")) ok(); }catch(e){} }   /* 막히면 글을 골라 둔다 */
+    if(navigator.clipboard) navigator.clipboard.writeText(t.textContent).then(ok,sel); else sel(); }; }); })();</script>
 <script>/* 사용법 창: 열 때 보여 주고, '앞으로 보지 않기'면 다음부터 안 띄움. 위쪽 '사용법' 단추로 언제든 다시 */
 (function(){ var d=document.getElementById("ckhelp"), k="kbg.help"; if(!d||!d.showModal) return;
   document.getElementById("ckhelpok").onclick=function(){ d.close(); };
@@ -4307,7 +4357,7 @@ header #cktools .cktc b{font-weight:600}
     var hm=top.querySelector(".ckv2home"); if(hm) hm.classList.toggle("on",MODE==="home");
     var hdr=document.querySelector("header .hdr"), f=document.querySelector("header .ckv2foot");
     if(!f){ f=document.createElement("div"); f.className="ckv2foot"; }
-    ["#cklvbtn","#ckhelpbtn",".ckfavwrap"].forEach(function(s){ var e=document.querySelector("header "+s); if(e&&e.parentNode!==f) f.appendChild(e); });
+    ["#cklvbtn","#ckhelpbtn","#ckaibtn",".ckfavwrap"].forEach(function(s){ var e=document.querySelector("header "+s); if(e&&e.parentNode!==f) f.appendChild(e); });
     /* 12-15 넓은 화면: 검색창 바로 아래(학교급·사용법, 그 아래 자주 찾는 업무). 좁은 화면은 전처럼 머리글 */
     var sr=cats.querySelector(".cksearch");
     if(WIDE.matches&&sr){ if(sr.nextSibling!==f) sr.parentNode.insertBefore(f,sr.nextSibling); } else if(f.parentNode!==hdr) hdr.appendChild(f);
